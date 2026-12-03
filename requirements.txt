@@ -25,6 +25,7 @@ httptools==0.9.0
 httpx==0.29.0
 httpx2==2.17.0
 idna==3.20
+iniconfig==2.3.1
 Jinja2==3.1.6
 Mako==1.4.3
 markdown-it-py==4.3.0
@@ -38,6 +39,8 @@ opentelemetry-exporter-otlp-proto-http==1.45.3
 opentelemetry-proto==1.45.3
 opentelemetry-sdk==1.45.3
 opentelemetry-semantic-conventions==0.66b3
+packaging==26.4
+pluggy==1.7.0
 protobuf==7.36.2
 pydantic==2.14.4
 pydantic-extra-types==2.11.1
@@ -45,6 +48,8 @@ pydantic-settings==2.16.3
 pydantic_core==2.50.5
 Pygments==2.21.0
 PyJWT==2.15.1
+pytest==9.2.0
+pytest-asyncio==1.5.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
 PyYAML==6.0.4
@@ -52,6 +57,7 @@ requests==2.34.2
 rich==15.0.0
 rich-toolkit==0.20.6
 rignore==0.8.1
+ruff==0.17.6
 sentry-sdk==3.0.2
 shellingham==1.5.4
 SQLAlchemy==2.1.9
