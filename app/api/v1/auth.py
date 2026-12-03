@@ -2,8 +2,22 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
-from app.schemas.user import UserCreate, UserRead
-from app.services.auth_service import AuthService, EmailAlreadyRegisteredError
+
+from app.api.deps import get_current_user
+from app.models.user import User
+from app.schemas.user import (
+    LoginRequest,
+    RefreshRequest,
+    TokenPair,
+    UserCreate,
+    UserRead,
+)
+from app.services.auth_service import (
+    AuthService,
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
+    InvalidTokenError,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -14,3 +28,26 @@ async def register(data: UserCreate, session: AsyncSession = Depends(get_session
         return await AuthService(session).register(data.email, data.password)
     except EmailAlreadyRegisteredError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
+
+
+@router.post("/login", response_model=TokenPair)
+async def login(data: LoginRequest, session: AsyncSession = Depends(get_session)):
+    try:
+        access, refresh = await AuthService(session).login(data.email, data.password)
+    except InvalidCredentialsError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    return TokenPair(access_token=access, refresh_token=refresh)
+
+
+@router.post("/refresh", response_model=TokenPair)
+async def refresh(data: RefreshRequest, session: AsyncSession = Depends(get_session)):
+    try:
+        access, refresh = await AuthService(session).refresh(data.refresh_token)
+    except InvalidTokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+    return TokenPair(access_token=access, refresh_token=refresh)
+
+
+@router.get("/me", response_model=UserRead)
+async def me(current_user: User = Depends(get_current_user)):
+    return current_user
