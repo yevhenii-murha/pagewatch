@@ -1,9 +1,10 @@
-from fastapi import FastAPI, Depends
-from app.core.config import settings
+from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_session
+
 from app.api.v1 import auth
+from app.core.config import settings
+from app.db.session import get_session
 
 app = FastAPI(title=settings.app_name)
 

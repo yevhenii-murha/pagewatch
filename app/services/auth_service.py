@@ -1,11 +1,5 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.models.user import User
-from app.repositories.user_repository import UserRepository
-
-import uuid
-
 import jwt
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import (
     create_access_token,
@@ -14,6 +8,8 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
 
 
 class InvalidCredentialsError(Exception):
@@ -57,7 +53,7 @@ class AuthService:
         try:
             user_id = decode_token(token, token_type)
         except (jwt.InvalidTokenError, ValueError):
-            raise InvalidTokenError
+            raise InvalidTokenError from None
         user = await self.users.get_by_id(user_id)
         if not user or not user.is_active:
             raise InvalidTokenError

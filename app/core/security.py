@@ -1,8 +1,7 @@
-import bcrypt
-
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import bcrypt
 import jwt
 
 from app.core.config import settings
@@ -32,7 +31,9 @@ def create_refresh_token(user_id: uuid.UUID) -> str:
 
 
 def decode_token(token: str, expected_type: str) -> uuid.UUID:
-    payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+    payload = jwt.decode(
+        token, settings.secret_key, algorithms=[settings.jwt_algorithm]
+    )
     if payload.get("type") != expected_type:
         raise jwt.InvalidTokenError("Wrong token type")
     return uuid.UUID(payload["sub"])
