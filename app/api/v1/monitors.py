@@ -28,7 +28,7 @@ async def create_monitor(
     except MonitorLimitExceededError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Monitor limit reached") from None
     except InvalidMonitorURLError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
 
 @router.get("", response_model=list[MonitorRead])
@@ -63,7 +63,7 @@ async def update_monitor(
     except MonitorNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Monitor not found") from None
     except InvalidMonitorURLError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
 
 @router.delete("/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
