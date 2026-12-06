@@ -1,0 +1,69 @@
+import uuid
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.ssrf import UnsafeURLError, validate_url
+from app.models.monitor import Monitor
+from app.repositories.monitor_repository import MonitorRepository
+from app.schemas.monitor import MonitorCreate, MonitorUpdate
+
+MAX_MONITORS_PER_USER = 20
+
+
+class MonitorLimitExceededError(Exception):
+    pass
+
+
+class MonitorNotFoundError(Exception):
+    pass
+
+
+class InvalidMonitorURLError(Exception):
+    pass
+
+
+def _check_url(url: str) -> None:
+    try:
+        validate_url(url)
+    except UnsafeURLError as e:
+        raise InvalidMonitorURLError(str(e)) from None
+
+
+class MonitorService:
+    def __init__(self, session: AsyncSession):
+        self.monitors = MonitorRepository(session)
+
+    async def create(self, user_id: uuid.UUID, data: MonitorCreate) -> Monitor:
+        if await self.monitors.count_for_user(user_id) >= MAX_MONITORS_PER_USER:
+            raise MonitorLimitExceededError
+        _check_url(data.url)
+        monitor = Monitor(user_id=user_id, **data.model_dump())
+        return await self.monitors.add(monitor)
+
+    async def list(self, user_id: uuid.UUID) -> list[Monitor]:
+        return await self.monitors.list_for_user(user_id)
+
+    async def get(self, user_id: uuid.UUID, monitor_id: uuid.UUID) -> Monitor:
+        monitor = await self.monitors.get_for_user(monitor_id, user_id)
+        if not monitor:
+            raise MonitorNotFoundError
+        return monitor
+
+    async def update(
+        self, user_id: uuid.UUID, monitor_id: uuid.UUID, data: MonitorUpdate
+    ) -> Monitor:
+        monitor = await self.get(user_id, monitor_id)
+        changes = data.model_dump(exclude_unset=True)
+        if "url" in changes:
+            if changes["url"] is None:
+                raise InvalidMonitorURLError("URL cannot be empty")
+            _check_url(changes["url"])
+        for field, value in changes.items():
+            if value is None and field in {"name", "interval_minutes", "status"}:
+                continue
+            setattr(monitor, field, value)
+        return await self.monitors.save(monitor)
+
+    async def delete(self, user_id: uuid.UUID, monitor_id: uuid.UUID) -> None:
+        monitor = await self.get(user_id, monitor_id)
+        await self.monitors.delete(monitor)
