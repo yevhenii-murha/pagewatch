@@ -58,6 +58,7 @@ rich==15.0.0
 rich-toolkit==0.20.6
 rignore==0.8.1
 ruff==0.17.6
+selectolax==1.0.2
 sentry-sdk==3.0.2
 shellingham==1.5.4
 SQLAlchemy==2.1.9
