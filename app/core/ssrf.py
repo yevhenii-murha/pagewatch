@@ -1,3 +1,4 @@
+import asyncio
 import ipaddress
 import socket
 from urllib.parse import urlparse
@@ -36,3 +37,7 @@ def validate_url(url: str) -> None:
         ip = ipaddress.ip_address(info[4][0])
         if not _is_public_ip(ip):
             raise UnsafeURLError("URL points to a non-public address")
+
+
+async def validate_url_async(url: str) -> None:
+    await asyncio.to_thread(validate_url, url)

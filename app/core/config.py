@@ -12,6 +12,11 @@ class Settings(BaseSettings):
 
     test_database_url: str | None = None
 
+    fetch_timeout_seconds: float = 15.0
+    fetch_max_bytes: int = 2_000_000
+    fetch_max_redirects: int = 5
+    fetch_user_agent: str = "PagewatchBot/0.1"
+
     model_config = SettingsConfigDict(env_file=".env")
 
 
