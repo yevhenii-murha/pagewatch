@@ -1,0 +1,79 @@
+import httpx
+import pytest
+
+from app.services.fetcher import FetchError, fetch
+
+
+def make_client(handler):
+    return httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), follow_redirects=False
+    )
+
+
+async def test_fetch_success():
+    def handler(request):
+        return httpx.Response(200, text="<html>hello</html>")
+
+    async with make_client(handler) as client:
+        result = await fetch("http://8.8.8.8/page", client)
+    assert result.status_code == 200
+    assert "hello" in result.text
+
+
+async def test_fetch_http_error():
+    def handler(request):
+        return httpx.Response(404)
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError, match="404"):
+            await fetch("http://8.8.8.8/", client)
+
+
+async def test_fetch_follows_safe_redirect():
+    def handler(request):
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"location": "/final"})
+        return httpx.Response(200, text="done")
+
+    async with make_client(handler) as client:
+        result = await fetch("http://8.8.8.8/start", client)
+    assert result.text == "done"
+    assert result.final_url == "http://8.8.8.8/final"
+
+
+async def test_fetch_blocks_redirect_to_internal_address():
+    def handler(request):
+        return httpx.Response(302, headers={"location": "http://127.0.0.1/secret"})
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError, match="Unsafe URL"):
+            await fetch("http://8.8.8.8/", client)
+
+
+async def test_fetch_rejects_unsafe_start_url():
+    def handler(request):
+        raise AssertionError("request must not be sent")
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError, match="Unsafe URL"):
+            await fetch("http://10.0.0.5/", client)
+
+
+async def test_fetch_too_many_redirects():
+    def handler(request):
+        return httpx.Response(302, headers={"location": "/loop"})
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError, match="Too many redirects"):
+            await fetch("http://8.8.8.8/loop", client)
+
+
+async def test_fetch_response_too_large(monkeypatch):
+    monkeypatch.setattr("app.services.fetcher.settings.fetch_max_bytes", 100)
+
+    def handler(request):
+        return httpx.Response(200, content=b"x" * 1000)
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError, match="too large"):
+            await fetch("http://8.8.8.8/", client)
