@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     fetch_max_redirects: int = 5
     fetch_user_agent: str = "PagewatchBot/0.1"
 
+    max_consecutive_failures: int = 5
+
     model_config = SettingsConfigDict(env_file=".env")
 
 
