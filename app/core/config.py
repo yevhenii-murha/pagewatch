@@ -19,6 +19,9 @@ class Settings(BaseSettings):
 
     max_consecutive_failures: int = 5
 
+    worker_poll_seconds: float = 30.0
+    worker_lease_minutes: int = 5
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

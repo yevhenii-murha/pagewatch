@@ -1,8 +1,10 @@
 import uuid
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.monitor import Monitor
 
 
@@ -46,3 +48,19 @@ class MonitorRepository:
     async def delete(self, monitor: Monitor) -> None:
         await self.session.delete(monitor)
         await self.session.commit()
+
+    async def claim_due(self, now: datetime) -> Monitor | None:
+        result = await self.session.execute(
+            select(Monitor)
+            .where(Monitor.status == "active", Monitor.next_check_at <= now)
+            .order_by(Monitor.next_check_at)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        monitor = result.scalar_one_or_none()
+        if monitor is not None:
+            monitor.next_check_at = now + timedelta(
+                minutes=settings.worker_lease_minutes
+            )
+            await self.session.commit()
+        return monitor
