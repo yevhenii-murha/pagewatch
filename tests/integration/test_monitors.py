@@ -124,3 +124,33 @@ async def test_delete_monitor(client):
     assert resp.status_code == 204
     resp = await client.get(f"/api/v1/monitors/{monitor_id}", headers=headers)
     assert resp.status_code == 404
+
+
+async def test_create_rejects_invalid_regex(client):
+    headers = await auth_headers(client)
+    resp = await client.post(
+        "/api/v1/monitors", json=payload(ignore_patterns=["("]), headers=headers
+    )
+    assert resp.status_code == 422
+
+
+async def test_create_accepts_valid_regex(client):
+    headers = await auth_headers(client)
+    resp = await client.post(
+        "/api/v1/monitors",
+        json=payload(ignore_patterns=[r"^updated:"]),
+        headers=headers,
+    )
+    assert resp.status_code == 201
+    assert resp.json()["ignore_patterns"] == [r"^updated:"]
+
+
+async def test_update_rejects_invalid_regex(client):
+    headers = await auth_headers(client)
+    created = await client.post("/api/v1/monitors", json=payload(), headers=headers)
+    resp = await client.patch(
+        f"/api/v1/monitors/{created.json()['id']}",
+        json={"ignore_patterns": ["["]},
+        headers=headers,
+    )
+    assert resp.status_code == 422

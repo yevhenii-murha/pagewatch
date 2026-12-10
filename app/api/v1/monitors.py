@@ -8,6 +8,7 @@ from app.db.session import get_session
 from app.models.user import User
 from app.schemas.monitor import MonitorCreate, MonitorRead, MonitorUpdate
 from app.services.monitor_service import (
+    InvalidMonitorPatternError,
     InvalidMonitorURLError,
     MonitorLimitExceededError,
     MonitorNotFoundError,
@@ -28,6 +29,8 @@ async def create_monitor(
     except MonitorLimitExceededError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Monitor limit reached") from None
     except InvalidMonitorURLError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+    except InvalidMonitorPatternError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
 
@@ -63,6 +66,8 @@ async def update_monitor(
     except MonitorNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Monitor not found") from None
     except InvalidMonitorURLError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+    except InvalidMonitorPatternError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
 

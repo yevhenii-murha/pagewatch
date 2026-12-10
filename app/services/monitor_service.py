@@ -6,6 +6,7 @@ from app.core.ssrf import UnsafeURLError, validate_url
 from app.models.monitor import Monitor
 from app.repositories.monitor_repository import MonitorRepository
 from app.schemas.monitor import MonitorCreate, MonitorUpdate
+from app.services.diff_service import InvalidPatternError, compile_patterns
 
 MAX_MONITORS_PER_USER = 20
 
@@ -20,6 +21,17 @@ class MonitorNotFoundError(Exception):
 
 class InvalidMonitorURLError(Exception):
     pass
+
+
+class InvalidMonitorPatternError(Exception):
+    pass
+
+
+def _check_patterns(patterns: list[str]) -> None:
+    try:
+        compile_patterns(patterns)
+    except InvalidPatternError as e:
+        raise InvalidMonitorPatternError(f"Invalid pattern: {e}") from None
 
 
 def _check_url(url: str) -> None:
@@ -37,6 +49,7 @@ class MonitorService:
         if await self.monitors.count_for_user(user_id) >= MAX_MONITORS_PER_USER:
             raise MonitorLimitExceededError
         _check_url(data.url)
+        _check_patterns(data.ignore_patterns)
         monitor = Monitor(user_id=user_id, **data.model_dump())
         return await self.monitors.add(monitor)
 
@@ -58,6 +71,8 @@ class MonitorService:
             if changes["url"] is None:
                 raise InvalidMonitorURLError("URL cannot be empty")
             _check_url(changes["url"])
+        if changes.get("ignore_patterns") is not None:
+            _check_patterns(changes["ignore_patterns"])
         for field, value in changes.items():
             if value is None and field in {"name", "interval_minutes", "status"}:
                 continue
