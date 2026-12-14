@@ -4,9 +4,12 @@ from enum import StrEnum
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.change import Change
 from app.models.monitor import Monitor
 from app.models.snapshot import Snapshot
+from app.repositories.change_repository import ChangeRepository
 from app.repositories.snapshot_repository import SnapshotRepository
+from app.services.diff_service import InvalidPatternError, compute_diff
 from app.services.extractor import (
     InvalidSelectorError,
     SelectorNotFoundError,
@@ -23,6 +26,24 @@ class CheckResult(StrEnum):
     FAILED = "failed"
 
 
+def _mark_success(monitor: Monitor, now: datetime) -> None:
+    monitor.consecutive_failures = 0
+    monitor.last_checked_at = now
+    monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
+
+
+async def _register_failure(
+    session: AsyncSession, monitor: Monitor, now: datetime
+) -> CheckResult:
+    monitor.consecutive_failures += 1
+    monitor.last_checked_at = now
+    monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
+    if monitor.consecutive_failures >= settings.max_consecutive_failures:
+        monitor.status = "error"
+    await session.commit()
+    return CheckResult.FAILED
+
+
 async def check_monitor(
     session: AsyncSession, monitor: Monitor, client=None
 ) -> CheckResult:
@@ -33,13 +54,7 @@ async def check_monitor(
         page = await fetch(monitor.url, client)
         text = extract_text(page.text, monitor.css_selector)
     except (FetchError, SelectorNotFoundError, InvalidSelectorError):
-        monitor.consecutive_failures += 1
-        monitor.last_checked_at = now
-        monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
-        if monitor.consecutive_failures >= settings.max_consecutive_failures:
-            monitor.status = "error"
-        await session.commit()
-        return CheckResult.FAILED
+        return await _register_failure(session, monitor, now)
 
     new_hash = content_hash(text)
     latest = await snapshots.get_latest(monitor.id)
@@ -49,10 +64,16 @@ async def check_monitor(
     elif latest.content_hash == new_hash:
         result = CheckResult.UNCHANGED
     else:
-        result = CheckResult.CHANGED
+        try:
+            diff = compute_diff(latest.content_text, text, monitor.ignore_patterns)
+        except InvalidPatternError:
+            diff = None
+        if diff is None:
+            return await _register_failure(session, monitor, now)
+        result = CheckResult.CHANGED if diff else CheckResult.UNCHANGED
 
-    if result != CheckResult.UNCHANGED:
-        await snapshots.add(
+    if result in (CheckResult.BASELINE, CheckResult.CHANGED):
+        new_snapshot = await snapshots.add(
             Snapshot(
                 monitor_id=monitor.id,
                 content_hash=new_hash,
@@ -60,9 +81,16 @@ async def check_monitor(
                 http_status=page.status_code,
             )
         )
+        if result == CheckResult.CHANGED:
+            await ChangeRepository(session).add(
+                Change(
+                    monitor_id=monitor.id,
+                    old_snapshot_id=latest.id,
+                    new_snapshot_id=new_snapshot.id,
+                    diff_text=diff,
+                )
+            )
 
-    monitor.consecutive_failures = 0
-    monitor.last_checked_at = now
-    monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
+    _mark_success(monitor, now)
     await session.commit()
     return result

@@ -3,6 +3,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.models.change import Change
 from app.models.monitor import Monitor
 from app.models.snapshot import Snapshot
 from app.models.user import User
@@ -100,3 +101,39 @@ async def test_success_resets_failures(session, monitor):
     async with client_returning("<div class='price'>1</div>") as c:
         await check_monitor(session, monitor, c)
     assert monitor.consecutive_failures == 0
+
+
+async def count_changes(session):
+    result = await session.execute(select(Change))
+    return len(result.scalars().all())
+
+
+async def test_change_creates_change_record(session, monitor):
+    async with client_returning("<div class='price'>1200</div>") as c:
+        await check_monitor(session, monitor, c)
+    async with client_returning("<div class='price'>1350</div>") as c:
+        result = await check_monitor(session, monitor, c)
+    assert result == CheckResult.CHANGED
+    assert await count_changes(session) == 1
+    change = (await session.execute(select(Change))).scalar_one()
+    assert "+1350" in change.diff_text
+    assert "-1200" in change.diff_text
+
+
+async def test_baseline_creates_no_change(session, monitor):
+    async with client_returning("<div class='price'>1200</div>") as c:
+        await check_monitor(session, monitor, c)
+    assert await count_changes(session) == 0
+
+
+async def test_ignored_noise_is_not_a_change(session, monitor):
+    monitor.css_selector = None
+    monitor.ignore_patterns = ["^Updated:"]
+    await session.commit()
+    async with client_returning("<p>Price 1</p><p>Updated: Mon</p>") as c:
+        await check_monitor(session, monitor, c)
+    async with client_returning("<p>Price 1</p><p>Updated: Tue</p>") as c:
+        result = await check_monitor(session, monitor, c)
+    assert result == CheckResult.UNCHANGED
+    assert await count_changes(session) == 0
+    assert await count_snapshots(session) == 1
