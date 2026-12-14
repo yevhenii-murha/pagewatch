@@ -58,3 +58,7 @@ class AuthService:
         if not user or not user.is_active:
             raise InvalidTokenError
         return user
+
+    async def update_language(self, user: User, language: str) -> User:
+        user.language = language
+        return await self.users.save(user)

@@ -23,3 +23,8 @@ class UserRepository:
 
     async def get_by_id(self, user_id: uuid.UUID) -> User | None:
         return await self.session.get(User, user_id)
+
+    async def save(self, user: User) -> User:
+        await self.session.commit()
+        await self.session.refresh(user)
+        return user

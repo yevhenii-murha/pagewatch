@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.core.i18n import SUPPORTED_LANGUAGES
 
 
 class UserCreate(BaseModel):
@@ -15,6 +17,7 @@ class UserRead(BaseModel):
     id: uuid.UUID
     email: EmailStr
     is_active: bool
+    language: str
     created_at: datetime
 
 
@@ -31,3 +34,14 @@ class TokenPair(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class UserUpdate(BaseModel):
+    language: str
+
+    @field_validator("language")
+    @classmethod
+    def language_must_be_supported(cls, v: str) -> str:
+        if v not in SUPPORTED_LANGUAGES:
+            raise ValueError(f"Unsupported language: {v}")
+        return v

@@ -10,6 +10,7 @@ from app.schemas.user import (
     TokenPair,
     UserCreate,
     UserRead,
+    UserUpdate,
 )
 from app.services.auth_service import (
     AuthService,
@@ -56,3 +57,12 @@ async def refresh(data: RefreshRequest, session: AsyncSession = Depends(get_sess
 @router.get("/me", response_model=UserRead)
 async def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.patch("/me", response_model=UserRead)
+async def update_me(
+    data: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await AuthService(session).update_language(current_user, data.language)

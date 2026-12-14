@@ -104,3 +104,39 @@ async def test_refresh_rejects_access_token(client):
         "/api/v1/auth/refresh", json={"refresh_token": tokens["access_token"]}
     )
     assert resp.status_code == 401
+
+
+async def auth_header(client):
+    await register(client)
+    tokens = (await login(client)).json()
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+async def test_default_language_is_english(client):
+    headers = await auth_header(client)
+    resp = await client.get("/api/v1/auth/me", headers=headers)
+    assert resp.json()["language"] == "en"
+
+
+async def test_update_language(client):
+    headers = await auth_header(client)
+    resp = await client.patch(
+        "/api/v1/auth/me", json={"language": "uk"}, headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["language"] == "uk"
+    resp = await client.get("/api/v1/auth/me", headers=headers)
+    assert resp.json()["language"] == "uk"
+
+
+async def test_update_language_rejects_unsupported(client):
+    headers = await auth_header(client)
+    resp = await client.patch(
+        "/api/v1/auth/me", json={"language": "xx"}, headers=headers
+    )
+    assert resp.status_code == 422
+
+
+async def test_update_language_requires_auth(client):
+    resp = await client.patch("/api/v1/auth/me", json={"language": "uk"})
+    assert resp.status_code in (401, 403)
