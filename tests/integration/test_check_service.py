@@ -137,3 +137,26 @@ async def test_ignored_noise_is_not_a_change(session, monitor):
     assert result == CheckResult.UNCHANGED
     assert await count_changes(session) == 0
     assert await count_snapshots(session) == 1
+
+
+async def test_change_gets_summary(session, monitor):
+    async with client_returning("<div class='price'>1200</div>") as c:
+        await check_monitor(session, monitor, c)
+    async with client_returning("<div class='price'>1350</div>") as c:
+        await check_monitor(session, monitor, c)
+    change = (await session.execute(select(Change))).scalar_one()
+    assert change.summary_status == "done"
+    assert "increased" in change.ai_summary
+    assert change.importance == "low"
+
+
+async def test_summary_uses_user_language(session, monitor):
+    user = await session.get(User, monitor.user_id)
+    user.language = "uk"
+    await session.commit()
+    async with client_returning("<div class='price'>1200</div>") as c:
+        await check_monitor(session, monitor, c)
+    async with client_returning("<div class='price'>1350</div>") as c:
+        await check_monitor(session, monitor, c)
+    change = (await session.execute(select(Change))).scalar_one()
+    assert "зросло" in change.ai_summary

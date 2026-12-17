@@ -17,6 +17,7 @@ from app.services.extractor import (
     extract_text,
 )
 from app.services.fetcher import FetchError, fetch
+from app.services.summary.apply import apply_summary
 
 
 class CheckResult(StrEnum):
@@ -72,6 +73,7 @@ async def check_monitor(
             return await _register_failure(session, monitor, now)
         result = CheckResult.CHANGED if diff else CheckResult.UNCHANGED
 
+    change_id = None
     if result in (CheckResult.BASELINE, CheckResult.CHANGED):
         new_snapshot = await snapshots.add(
             Snapshot(
@@ -82,7 +84,7 @@ async def check_monitor(
             )
         )
         if result == CheckResult.CHANGED:
-            await ChangeRepository(session).add(
+            change = await ChangeRepository(session).add(
                 Change(
                     monitor_id=monitor.id,
                     old_snapshot_id=latest.id,
@@ -90,7 +92,10 @@ async def check_monitor(
                     diff_text=diff,
                 )
             )
+            change_id = change.id
 
     _mark_success(monitor, now)
     await session.commit()
+    if change_id is not None:
+        await apply_summary(session, change_id)
     return result

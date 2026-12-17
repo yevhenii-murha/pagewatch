@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 30.0
     worker_lease_minutes: int = 5
 
+    summary_provider: str = "rules"
+    summary_max_diff_chars: int = 8000
+
     model_config = SettingsConfigDict(env_file=".env")
 
 
