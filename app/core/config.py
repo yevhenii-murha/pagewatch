@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     telegram_bot_token: str | None = None
     telegram_api_base: str = "https://api.telegram.org"
+    telegram_link_code_ttl_seconds: int = 600
 
     model_config = SettingsConfigDict(env_file=".env")
 
