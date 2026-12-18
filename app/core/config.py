@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     summary_max_diff_chars: int = 8000
 
     notification_max_attempts: int = 5
+    notification_lease_seconds: int = 120
+    notification_retry_base_seconds: int = 30
+    notification_retry_max_seconds: int = 3600
 
     telegram_bot_token: str | None = None
     telegram_api_base: str = "https://api.telegram.org"

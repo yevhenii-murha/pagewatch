@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.config import settings
@@ -17,6 +17,7 @@ from app.services.check_service import CheckResult, check_monitor
 from app.services.notification_service import (
     dispatch_change,
     get_notifier,
+    retry_delay,
     retry_pending,
 )
 from app.services.notifier.base import NotificationError, PermanentNotificationError
@@ -103,6 +104,14 @@ async def all_notifications(maker) -> list[Notification]:
         return list((await s.execute(select(Notification))).scalars().all())
 
 
+async def make_due(maker) -> None:
+    """Move every notification's next attempt into the past instead of waiting."""
+    async with maker() as s:
+        past = datetime.now(UTC) - timedelta(seconds=1)
+        await s.execute(update(Notification).values(next_attempt_at=past))
+        await s.commit()
+
+
 def page_client(text):
     return httpx.AsyncClient(
         transport=httpx.MockTransport(
@@ -180,14 +189,17 @@ async def test_fails_after_max_attempts(maker, session, monkeypatch):
     change = await make_change(session)
     await dispatch_change(session, change.id, fake)
 
+    await make_due(maker)
     await retry_pending(session, fake)
     [n] = await all_notifications(maker)
     assert (n.status, n.attempts) == ("pending", 2)
 
+    await make_due(maker)
     await retry_pending(session, fake)
     [n] = await all_notifications(maker)
     assert (n.status, n.attempts) == ("failed", 3)
 
+    await make_due(maker)
     await retry_pending(session, fake)
     assert len(fake.calls) == 3
 
@@ -203,6 +215,7 @@ async def test_permanent_error_fails_immediately(maker, session):
 async def test_retry_delivers_previously_failed(maker, session):
     change = await make_change(session)
     await dispatch_change(session, change.id, FakeNotifier(NotificationError("boom")))
+    await make_due(maker)
     fake = FakeNotifier()
     await retry_pending(session, fake)
     assert len(fake.calls) == 1
@@ -217,6 +230,7 @@ async def test_retry_respects_limit(maker, session):
     for _ in range(3):
         change = await add_change(session, monitor)
         await dispatch_change(session, change.id, failing)
+    await make_due(maker)
     fake = FakeNotifier()
     await retry_pending(session, fake, limit=2)
     assert len(fake.calls) == 2
@@ -231,6 +245,7 @@ async def test_parallel_retries_do_not_send_twice(maker, session):
         change = await add_change(session, monitor)
         await dispatch_change(session, change.id, failing)
 
+    await make_due(maker)
     fake = FakeNotifier()
     async with maker() as s1, maker() as s2:
         await asyncio.gather(retry_pending(s1, fake), retry_pending(s2, fake))
@@ -244,11 +259,76 @@ async def test_retry_after_telegram_unlinked_fails(maker, session):
     user = (await session.execute(select(User))).scalar_one()
     user.telegram_chat_id = None
     await session.commit()
+    await make_due(maker)
     fake = FakeNotifier()
     await retry_pending(session, fake)
     assert fake.calls == []
     [n] = await all_notifications(maker)
     assert n.status == "failed"
+
+
+def test_retry_delay_doubles_up_to_max(monkeypatch):
+    monkeypatch.setattr(settings, "notification_retry_base_seconds", 30)
+    monkeypatch.setattr(settings, "notification_retry_max_seconds", 200)
+    delays = [retry_delay(n).total_seconds() for n in range(1, 6)]
+    assert delays == [30, 60, 120, 200, 200]
+
+
+async def test_delay_grows_with_attempts(maker, session, monkeypatch):
+    monkeypatch.setattr(settings, "notification_retry_base_seconds", 30)
+    failing = FakeNotifier(NotificationError("boom"))
+    change = await make_change(session)
+
+    async def attempt_delay(action) -> float:
+        started = datetime.now(UTC)
+        await action
+        [n] = await all_notifications(maker)
+        return (n.next_attempt_at - started).total_seconds()
+
+    first = await attempt_delay(dispatch_change(session, change.id, failing))
+    await make_due(maker)
+    second = await attempt_delay(retry_pending(session, failing))
+    await make_due(maker)
+    third = await attempt_delay(retry_pending(session, failing))
+
+    assert [first, second, third] == pytest.approx([30, 60, 120], abs=5)
+
+
+async def test_not_retried_before_due(maker, session):
+    change = await make_change(session)
+    await dispatch_change(session, change.id, FakeNotifier(NotificationError("boom")))
+    fake = FakeNotifier()
+    await retry_pending(session, fake)
+    assert fake.calls == []
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts) == ("pending", 1)
+
+
+async def test_crashed_first_send_is_retried_after_lease(maker, session):
+    class WorkerKilled(BaseException):
+        pass
+
+    change = await make_change(session)
+    started = datetime.now(UTC)
+    # Its own session: closing it rolls back, as a dying worker's connection would
+    async with maker() as crashed:
+        with pytest.raises(WorkerKilled):
+            await dispatch_change(crashed, change.id, FakeNotifier(WorkerKilled()))
+
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts) == ("pending", 0)
+    lease = (n.next_attempt_at - started).total_seconds()
+    assert lease == pytest.approx(settings.notification_lease_seconds, abs=5)
+
+    fake = FakeNotifier()
+    await retry_pending(session, fake)
+    assert fake.calls == []
+
+    await make_due(maker)
+    await retry_pending(session, fake)
+    assert len(fake.calls) == 1
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts) == ("sent", 1)
 
 
 async def test_message_uses_user_language(session):

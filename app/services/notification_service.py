@@ -1,6 +1,6 @@
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -32,6 +32,12 @@ def get_notifier() -> Notifier | None:
     return TelegramNotifier(settings.telegram_bot_token)
 
 
+def retry_delay(attempts: int) -> timedelta:
+    """Exponential backoff after the given number of failed attempts."""
+    seconds = settings.notification_retry_base_seconds * 2 ** (attempts - 1)
+    return timedelta(seconds=min(seconds, settings.notification_retry_max_seconds))
+
+
 async def dispatch_change(
     session: AsyncSession, change_id: uuid.UUID, notifier: Notifier | None = None
 ) -> None:
@@ -46,9 +52,17 @@ async def dispatch_change(
     if user is None or user.telegram_chat_id is None:
         return
 
+    # The commit below makes the row visible to other workers before it is sent.
+    # The lease keeps them away, and returns the row to them if this worker dies.
+    lease = timedelta(seconds=settings.notification_lease_seconds)
     notification = await session.scalar(
         insert(Notification)
-        .values(change_id=change.id, user_id=user.id, channel=TELEGRAM_CHANNEL)
+        .values(
+            change_id=change.id,
+            user_id=user.id,
+            channel=TELEGRAM_CHANNEL,
+            next_attempt_at=datetime.now(UTC) + lease,
+        )
         .on_conflict_do_nothing(index_elements=["change_id", "channel"])
         .returning(Notification)
     )
@@ -85,6 +99,10 @@ async def deliver(
             or notification.attempts >= settings.notification_max_attempts
         ):
             notification.status = "failed"
+        else:
+            notification.next_attempt_at = datetime.now(UTC) + retry_delay(
+                notification.attempts
+            )
         logger.warning(
             "notification %s not delivered (attempt %s, %s): %s",
             notification.id,
@@ -110,7 +128,7 @@ async def retry_pending(
             select(Notification)
             .where(
                 Notification.status == "pending",
-                Notification.attempts > 0,
+                Notification.next_attempt_at <= datetime.now(UTC),
                 Notification.channel == TELEGRAM_CHANNEL,
                 Notification.id.not_in(seen),
             )
