@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     summary_provider: Literal["rules"] = "rules"
     summary_max_diff_chars: int = 8000
 
+    telegram_bot_token: str | None = None
+    telegram_api_base: str = "https://api.telegram.org"
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

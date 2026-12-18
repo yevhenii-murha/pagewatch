@@ -8,6 +8,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "lines_changed": "Lines added: {added}, removed: {removed}",
         "example_new": '. Example of new: "{example}"',
         "no_visible_text": "Changes without visible text",
+        "notify_change": "Change detected: {monitor_name}\n{url}\n\n{summary}",
     },
     "uk": {
         "numeric_up": "Значення зросло з {old} до {new} ({percent}%)",
@@ -16,6 +17,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "lines_changed": "Додано рядків: {added}, видалено: {removed}",
         "example_new": ". Приклад нового: «{example}»",
         "no_visible_text": "Зміни без видимого тексту",
+        "notify_change": "Виявлено зміну: {monitor_name}\n{url}\n\n{summary}",
     },
 }
 
