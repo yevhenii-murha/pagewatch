@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     summary_provider: Literal["rules"] = "rules"
     summary_max_diff_chars: int = 8000
 
+    notification_max_attempts: int = 5
+
     telegram_bot_token: str | None = None
     telegram_api_base: str = "https://api.telegram.org"
 

@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
@@ -17,7 +18,10 @@ from app.services.extractor import (
     extract_text,
 )
 from app.services.fetcher import FetchError, fetch
+from app.services.notification_service import dispatch_change
 from app.services.summary.apply import apply_summary
+
+logger = logging.getLogger("pagewatch.check")
 
 
 class CheckResult(StrEnum):
@@ -98,4 +102,9 @@ async def check_monitor(
     await session.commit()
     if change_id is not None:
         await apply_summary(session, change_id)
+        try:
+            await dispatch_change(session, change_id)
+        except Exception:
+            await session.rollback()
+            logger.exception("notification failed for change %s", change_id)
     return result
