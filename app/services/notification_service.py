@@ -76,18 +76,19 @@ async def dispatch_change(
 async def deliver(
     session: AsyncSession, notification: Notification, notifier: Notifier
 ) -> None:
-    change = await session.get(Change, notification.change_id)
-    monitor = await session.get(Monitor, change.monitor_id)
-    user = await session.get(User, notification.user_id)
-    text = build_change_message(
-        monitor.name,
-        monitor.url,
-        change.ai_summary or change.diff_text[:DIFF_PREVIEW_CHARS],
-        user.language,
-    )
-
-    notification.attempts += 1
+    # A rollback expires the instance, and reading notification.id would then fail
+    notification_id = notification.id
     try:
+        change = await session.get(Change, notification.change_id)
+        monitor = await session.get(Monitor, change.monitor_id)
+        user = await session.get(User, notification.user_id)
+        text = build_change_message(
+            monitor.name,
+            monitor.url,
+            change.ai_summary or change.diff_text[:DIFF_PREVIEW_CHARS],
+            user.language,
+        )
+        notification.attempts += 1
         if user.telegram_chat_id is None:
             # Possible on a retry: the user unlinked Telegram in the meantime
             raise PermanentNotificationError("User has no Telegram chat")
@@ -110,10 +111,36 @@ async def deliver(
             notification.status,
             e,
         )
+    except Exception as e:
+        logger.exception("unexpected error for notification %s", notification_id)
+        await session.rollback()
+        await _register_unexpected_failure(session, notification_id, e)
+        return
     else:
         notification.status = "sent"
         notification.sent_at = datetime.now(UTC)
         notification.error = None
+    await session.commit()
+
+
+async def _register_unexpected_failure(
+    session: AsyncSession, notification_id: uuid.UUID, error: Exception
+) -> None:
+    # The rollback released the row lock, so another worker may have taken the
+    # notification meanwhile: lock it again and leave it alone if it is finished.
+    notification = await session.get(
+        Notification, notification_id, populate_existing=True, with_for_update=True
+    )
+    if notification is not None and notification.status == "pending":
+        notification.attempts += 1
+        # Only the type: the message of an unknown exception may hold secrets
+        notification.error = type(error).__name__
+        if notification.attempts >= settings.notification_max_attempts:
+            notification.status = "failed"
+        else:
+            notification.next_attempt_at = datetime.now(UTC) + retry_delay(
+                notification.attempts
+            )
     await session.commit()
 
 
@@ -132,7 +159,7 @@ async def retry_pending(
                 Notification.channel == TELEGRAM_CHANNEL,
                 Notification.id.not_in(seen),
             )
-            .order_by(Notification.created_at)
+            .order_by(Notification.next_attempt_at, Notification.created_at)
             .limit(1)
             .with_for_update(skip_locked=True)
             .execution_options(populate_existing=True)

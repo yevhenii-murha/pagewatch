@@ -331,6 +331,64 @@ async def test_crashed_first_send_is_retried_after_lease(maker, session):
     assert (n.status, n.attempts) == ("sent", 1)
 
 
+async def test_unexpected_error_is_counted_and_delayed(maker, session):
+    change = await make_change(session)
+    started = datetime.now(UTC)
+    await dispatch_change(session, change.id, FakeNotifier(RuntimeError("secret")))
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts, n.error) == ("pending", 1, "RuntimeError")
+    delay = (n.next_attempt_at - started).total_seconds()
+    assert delay == pytest.approx(settings.notification_retry_base_seconds, abs=5)
+
+
+async def test_unexpected_error_fails_after_max_attempts(maker, session, monkeypatch):
+    monkeypatch.setattr(settings, "notification_max_attempts", 2)
+    fake = FakeNotifier(RuntimeError("secret"))
+    change = await make_change(session)
+    await dispatch_change(session, change.id, fake)
+    await make_due(maker)
+    await retry_pending(session, fake)
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts, n.error) == ("failed", 2, "RuntimeError")
+
+
+async def test_error_while_building_message_is_counted(maker, session, monkeypatch):
+    def crash(*args):
+        raise RuntimeError("secret")
+
+    monkeypatch.setattr(notification_service, "build_change_message", crash)
+    fake = FakeNotifier()
+    change = await make_change(session)
+    await dispatch_change(session, change.id, fake)
+    assert fake.calls == []
+    [n] = await all_notifications(maker)
+    assert (n.status, n.attempts, n.error) == ("pending", 1, "RuntimeError")
+
+
+async def test_unexpected_error_does_not_block_queue(maker, session):
+    class FirstCallCrashes(FakeNotifier):
+        async def send(self, chat_id: int, text: str) -> None:
+            await super().send(chat_id, text)
+            if len(self.calls) == 1:
+                raise RuntimeError("secret")
+
+    monitor = await make_monitor(session)
+    for summary in ("first", "second"):
+        change = await add_change(session, monitor, summary)
+        await dispatch_change(
+            session, change.id, FakeNotifier(NotificationError("boom"))
+        )
+    await make_due(maker)
+
+    fake = FirstCallCrashes()
+    await retry_pending(session, fake)
+
+    assert [text.split("\n")[-1] for _, text in fake.calls] == ["first", "second"]
+    first, second = sorted(await all_notifications(maker), key=lambda n: n.created_at)
+    assert (first.status, first.attempts, first.error) == ("pending", 2, "RuntimeError")
+    assert (second.status, second.attempts, second.error) == ("sent", 2, None)
+
+
 async def test_message_uses_user_language(session):
     fake = FakeNotifier()
     change = await make_change(session, language="uk", ai_summary="Ціна впала")
