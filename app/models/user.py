@@ -19,3 +19,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    @property
+    def telegram_linked(self) -> bool:
+        return self.telegram_chat_id is not None

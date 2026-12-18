@@ -18,6 +18,7 @@ class UserRead(BaseModel):
     email: EmailStr
     is_active: bool
     language: str
+    telegram_linked: bool
     created_at: datetime
 
 
