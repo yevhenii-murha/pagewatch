@@ -1,10 +1,12 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.utils import is_body_allowed_for_status_code
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,8 @@ from app.core.config import settings
 from app.core.errors import STATUS_CODES, AppError, ErrorCode
 from app.core.logging import setup_logging
 from app.db.session import get_session
+from app.web import router as web
+from app.web.errors import WebRedirect, error_page, is_api_request, web_redirect_handler
 
 
 @asynccontextmanager
@@ -39,6 +43,9 @@ async def http_exception_handler(
         code = STATUS_CODES.get(exc.status_code, ErrorCode.HTTP_ERROR)
     if not is_body_allowed_for_status_code(exc.status_code):
         return Response(status_code=exc.status_code, headers=exc.headers)
+    if not is_api_request(request):
+        # A browser page: an HTML error page, keeping headers such as Retry-After
+        return error_page(request, exc.status_code, code, exc.headers)
     return JSONResponse(
         {"detail": exc.detail, "code": code},
         status_code=exc.status_code,
@@ -49,7 +56,9 @@ async def http_exception_handler(
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
-) -> JSONResponse:
+) -> Response:
+    if not is_api_request(request):
+        return error_page(request, 422, ErrorCode.VALIDATION_ERROR)
     # The same detail list as FastAPI's default handler; jsonable_encoder copes
     # with values such as the exception objects in "ctx"
     return JSONResponse(
@@ -58,6 +67,43 @@ async def validation_exception_handler(
     )
 
 
+app.add_exception_handler(WebRedirect, web_redirect_handler)
+
+# Paths that keep their own headers: the API, and Swagger, which loads its
+# scripts from a CDN that this CSP would block
+NO_SECURITY_HEADERS = ("/api", "/docs", "/redoc", "/openapi.json", "/health")
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; base-uri 'none'; form-action 'self'; "
+        "frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+}
+
+
+@app.middleware("http")
+async def web_security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    if request.url.path.startswith(NO_SECURITY_HEADERS):
+        return response
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if getattr(request.state, "web_user", None) is not None:
+        # A page with personal data must not be kept by the browser or a proxy
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).parent / "web" / "static"),
+    name="static",
+)
+app.include_router(web.router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(monitors.router, prefix="/api/v1")
 app.include_router(changes.router, prefix="/api/v1")

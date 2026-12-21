@@ -25,6 +25,7 @@ class ErrorCode(StrEnum):
     RATE_LIMITED = "rate_limited"
     URL_NOT_ALLOWED = "url_not_allowed"
     INVALID_PATTERN = "invalid_pattern"
+    CSRF_FAILED = "csrf_failed"
     HTTP_ERROR = "http_error"
 
 

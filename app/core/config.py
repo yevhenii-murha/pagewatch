@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     telegram_bot_username: str | None = None
     telegram_link_code_ttl_seconds: int = 600
 
+    cookie_secure: bool = False  # True when the site is served over HTTPS
+
     rate_limit_enabled: bool = True
     rate_limit_register_attempts: int = 5  # per IP
     rate_limit_register_window_seconds: float = 3600

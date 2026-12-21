@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t("web_register_title") }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ t("web_register_title") }}</h1>
+  {% for key in errors %}
+  <p class="alert" role="alert">{{ t(key) }}</p>
+  {% endfor %}
+  <form method="post" action="/register" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="email">{{ t("web_email") }}</label>
+    <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus>
+    <label for="password">{{ t("web_password") }}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <p class="hint">{{ t("web_password_hint") }}</p>
+    <button type="submit">{{ t("web_register_button") }}</button>
+  </form>
+  <p class="muted">{{ t("web_have_account") }} <a href="/login">{{ t("web_login_button") }}</a></p>
+</section>
+{% endblock %}

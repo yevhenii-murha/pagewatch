@@ -217,7 +217,8 @@ async def test_unknown_route(client):
 
 
 async def test_wrong_method(client):
-    resp = await client.put("/health")
+    # An /api path: elsewhere errors are now HTML pages for the browser
+    resp = await client.put("/api/v1/auth/me")
     assert_error(resp, 405, "method_not_allowed", "Method Not Allowed")
     assert "GET" in resp.headers["Allow"]
 
