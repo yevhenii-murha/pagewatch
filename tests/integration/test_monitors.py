@@ -1,3 +1,4 @@
+from app.core.config import settings
 from tests.integration.test_auth import EMAIL, PASSWORD
 
 URL = "http://8.8.8.8/page"
@@ -50,7 +51,9 @@ async def test_create_rejects_short_interval(client):
     assert resp.status_code == 422
 
 
-async def test_monitor_limit(client):
+async def test_monitor_limit(client, monkeypatch):
+    # Both limits are 20, and the rate limit would answer the 21st request first
+    monkeypatch.setattr(settings, "rate_limit_enabled", False)
     headers = await auth_headers(client)
     for i in range(20):
         resp = await client.post(

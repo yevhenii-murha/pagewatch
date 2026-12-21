@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, rate_limit
 from app.db.session import get_session
 from app.models.user import User
 from app.schemas.monitor import MonitorCreate, MonitorRead, MonitorUpdate
@@ -18,7 +18,12 @@ from app.services.monitor_service import (
 router = APIRouter(prefix="/monitors", tags=["monitors"])
 
 
-@router.post("", response_model=MonitorRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=MonitorRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("monitor_create", by="user"))],
+)
 async def create_monitor(
     data: MonitorCreate,
     user: User = Depends(get_current_user),

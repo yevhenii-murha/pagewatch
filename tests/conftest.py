@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
@@ -19,6 +20,12 @@ async def engine():
         await conn.run_sync(Base.metadata.create_all)
     yield engine
     await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    # The limiter is one per process, so hits would leak between tests
+    limiter.reset()
 
 
 @pytest.fixture(autouse=True)

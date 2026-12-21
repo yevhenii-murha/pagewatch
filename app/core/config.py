@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     telegram_bot_username: str | None = None
     telegram_link_code_ttl_seconds: int = 600
 
+    rate_limit_enabled: bool = True
+    rate_limit_register_attempts: int = 5  # per IP
+    rate_limit_register_window_seconds: float = 3600
+    rate_limit_login_attempts: int = 10  # per IP
+    rate_limit_login_window_seconds: float = 300
+    rate_limit_link_code_attempts: int = 5  # per user
+    rate_limit_link_code_window_seconds: float = 600
+    rate_limit_monitor_create_attempts: int = 20  # per user
+    rate_limit_monitor_create_window_seconds: float = 3600
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

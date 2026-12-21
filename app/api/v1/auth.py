@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, rate_limit
 from app.db.session import get_session
 from app.models.user import User
 from app.schemas.user import (
@@ -22,7 +22,12 @@ from app.services.auth_service import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("register", by="ip"))],
+)
 async def register(data: UserCreate, session: AsyncSession = Depends(get_session)):
     try:
         return await AuthService(session).register(data.email, data.password)
@@ -32,7 +37,11 @@ async def register(data: UserCreate, session: AsyncSession = Depends(get_session
         ) from None
 
 
-@router.post("/login", response_model=TokenPair)
+@router.post(
+    "/login",
+    response_model=TokenPair,
+    dependencies=[Depends(rate_limit("login", by="ip"))],
+)
 async def login(data: LoginRequest, session: AsyncSession = Depends(get_session)):
     try:
         access, refresh = await AuthService(session).login(data.email, data.password)
