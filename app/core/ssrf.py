@@ -8,6 +8,10 @@ class UnsafeURLError(ValueError):
     pass
 
 
+class HostResolutionError(UnsafeURLError):
+    """The host does not resolve: more likely a typo or an outage than an attack."""
+
+
 ALLOWED_SCHEMES = {"http", "https"}
 
 
@@ -31,7 +35,7 @@ def validate_url(url: str) -> None:
     try:
         infos = socket.getaddrinfo(host, parsed.port or 80, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
-        raise UnsafeURLError("Host cannot be resolved") from None
+        raise HostResolutionError("Host cannot be resolved") from None
 
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])

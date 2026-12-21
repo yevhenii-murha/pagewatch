@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from app.core.config import settings
 from app.db.session import async_session_maker
 from app.repositories.monitor_repository import MonitorRepository
-from app.services.check_service import check_monitor
+from app.services.check_service import CheckResult, check_monitor
 from app.services.notification_service import get_notifier, retry_pending
 
 logger = logging.getLogger("pagewatch.worker")
@@ -20,10 +20,22 @@ async def process_one(session_maker=async_session_maker, client=None) -> bool:
         monitor_id = monitor.id
         try:
             result = await check_monitor(session, monitor, client)
-            logger.info("checked monitor %s: %s", monitor_id, result)
         except Exception:
             await session.rollback()
             logger.exception("unexpected error for monitor %s", monitor_id)
+            return True
+        if result == CheckResult.FAILED:
+            logger.warning(
+                "checked monitor %s: failed (%s)", monitor_id, monitor.last_error
+            )
+            if monitor.status == "error":
+                logger.warning(
+                    "monitor %s stopped after %s consecutive failures",
+                    monitor_id,
+                    monitor.consecutive_failures,
+                )
+        else:
+            logger.info("checked monitor %s: %s", monitor_id, result)
         return True
 
 

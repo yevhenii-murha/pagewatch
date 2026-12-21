@@ -3,11 +3,18 @@ from urllib.parse import urljoin
 import httpx
 
 from app.core.config import settings
-from app.core.ssrf import UnsafeURLError, validate_url_async
+from app.core.ssrf import HostResolutionError, UnsafeURLError, validate_url_async
+from app.services.check_errors import CheckErrorCode
+
+# Only these carry a Location to follow; 300 and 304 do not, though httpx counts
+# them in is_redirect
+REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
 class FetchError(Exception):
-    pass
+    def __init__(self, message: str, code: CheckErrorCode):
+        super().__init__(message)
+        self.code = code
 
 
 class FetchResult:
@@ -37,30 +44,42 @@ async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchRes
     for _ in range(settings.fetch_max_redirects + 1):
         try:
             await validate_url_async(current)
+        except HostResolutionError as e:
+            raise FetchError(f"Unsafe URL: {e}", CheckErrorCode.DNS_FAILED) from None
         except UnsafeURLError as e:
-            raise FetchError(f"Unsafe URL: {e}") from None
+            raise FetchError(f"Unsafe URL: {e}", CheckErrorCode.BLOCKED_URL) from None
 
         try:
             async with client.stream("GET", current) as resp:
-                if resp.is_redirect:
+                if resp.status_code in REDIRECT_STATUSES:
                     location = resp.headers.get("location")
                     if not location:
-                        raise FetchError("Redirect without Location header")
+                        raise FetchError(
+                            "Redirect without Location header",
+                            CheckErrorCode.INVALID_REDIRECT,
+                        )
                     current = urljoin(current, location)
                     continue
 
-                if resp.status_code >= 400:
-                    raise FetchError(f"HTTP {resp.status_code}")
+                # Not only 4xx/5xx: a 304 or 300 carries no page to compare either
+                if not resp.is_success:
+                    raise FetchError(
+                        f"HTTP {resp.status_code}", CheckErrorCode.HTTP_ERROR
+                    )
 
                 body = bytearray()
                 async for chunk in resp.aiter_bytes():
                     body.extend(chunk)
                     if len(body) > settings.fetch_max_bytes:
-                        raise FetchError("Response is too large")
+                        raise FetchError(
+                            "Response is too large", CheckErrorCode.TOO_LARGE
+                        )
 
                 text = bytes(body).decode(resp.encoding or "utf-8", errors="replace")
                 return FetchResult(text, resp.status_code, current)
         except httpx.HTTPError as e:
-            raise FetchError(f"Network error: {type(e).__name__}") from None
+            raise FetchError(
+                f"Network error: {type(e).__name__}", CheckErrorCode.FETCH_FAILED
+            ) from None
 
-    raise FetchError("Too many redirects")
+    raise FetchError("Too many redirects", CheckErrorCode.TOO_MANY_REDIRECTS)

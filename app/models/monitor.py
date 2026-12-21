@@ -37,6 +37,8 @@ class Monitor(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    # A CheckErrorCode value from the last failed check; None after a success
+    last_error: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

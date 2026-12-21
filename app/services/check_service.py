@@ -10,6 +10,7 @@ from app.models.monitor import Monitor
 from app.models.snapshot import Snapshot
 from app.repositories.change_repository import ChangeRepository
 from app.repositories.snapshot_repository import SnapshotRepository
+from app.services.check_errors import CheckErrorCode
 from app.services.diff_service import InvalidPatternError, compute_diff
 from app.services.extractor import (
     InvalidSelectorError,
@@ -33,14 +34,16 @@ class CheckResult(StrEnum):
 
 def _mark_success(monitor: Monitor, now: datetime) -> None:
     monitor.consecutive_failures = 0
+    monitor.last_error = None
     monitor.last_checked_at = now
     monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
 
 
 async def _register_failure(
-    session: AsyncSession, monitor: Monitor, now: datetime
+    session: AsyncSession, monitor: Monitor, now: datetime, code: CheckErrorCode
 ) -> CheckResult:
     monitor.consecutive_failures += 1
+    monitor.last_error = code
     monitor.last_checked_at = now
     monitor.next_check_at = now + timedelta(minutes=monitor.interval_minutes)
     if monitor.consecutive_failures >= settings.max_consecutive_failures:
@@ -58,8 +61,16 @@ async def check_monitor(
     try:
         page = await fetch(monitor.url, client)
         text = extract_text(page.text, monitor.css_selector)
-    except (FetchError, SelectorNotFoundError, InvalidSelectorError):
-        return await _register_failure(session, monitor, now)
+    except FetchError as e:
+        return await _register_failure(session, monitor, now, e.code)
+    except SelectorNotFoundError:
+        return await _register_failure(
+            session, monitor, now, CheckErrorCode.SELECTOR_NOT_FOUND
+        )
+    except InvalidSelectorError:
+        return await _register_failure(
+            session, monitor, now, CheckErrorCode.INVALID_SELECTOR
+        )
 
     new_hash = content_hash(text)
     latest = await snapshots.get_latest(monitor.id)
@@ -72,9 +83,9 @@ async def check_monitor(
         try:
             diff = compute_diff(latest.content_text, text, monitor.ignore_patterns)
         except InvalidPatternError:
-            diff = None
-        if diff is None:
-            return await _register_failure(session, monitor, now)
+            return await _register_failure(
+                session, monitor, now, CheckErrorCode.INVALID_PATTERN
+            )
         result = CheckResult.CHANGED if diff else CheckResult.UNCHANGED
 
     change_id = None
