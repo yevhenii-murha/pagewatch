@@ -3,12 +3,10 @@ import logging
 import sys
 
 from app.bot.runner import main
-
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-)
+from app.core.logging import setup_logging
 
 if __name__ == "__main__":
+    setup_logging("bot")
     try:
         exit_code = asyncio.run(main())
     except KeyboardInterrupt:

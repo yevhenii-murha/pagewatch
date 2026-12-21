@@ -365,6 +365,20 @@ async def test_error_while_building_message_is_counted(maker, session, monkeypat
     assert (n.status, n.attempts, n.error) == ("pending", 1, "RuntimeError")
 
 
+async def test_unexpected_error_logs_only_its_type(maker, session, caplog):
+    token = "123456:FAKE-test-token"
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    change = await make_change(session)
+    error = RuntimeError(f"cannot reach {url}")
+    await dispatch_change(session, change.id, FakeNotifier(error))
+
+    [n] = await all_notifications(maker)
+    assert f"unexpected error for notification {n.id}: RuntimeError" in caplog.text
+    for secret in (token, url, "cannot reach", "Traceback"):
+        assert secret not in caplog.text
+    assert all(r.exc_info is None for r in caplog.records)
+
+
 async def test_unexpected_error_does_not_block_queue(maker, session):
     class FirstCallCrashes(FakeNotifier):
         async def send(self, chat_id: int, text: str) -> None:
@@ -420,6 +434,8 @@ async def test_dispatch_crash_does_not_break_check(maker, session, monkeypatch, 
         assert await process_one(maker, c) is True
 
     assert "notification failed for change" in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert "boom" not in caplog.text
     assert "unexpected error" not in caplog.text
     async with maker() as s:
         change = (await s.execute(select(Change))).scalar_one()

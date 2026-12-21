@@ -115,7 +115,9 @@ async def check_monitor(
         await apply_summary(session, change_id)
         try:
             await dispatch_change(session, change_id)
-        except Exception:
+        except Exception as e:
             await session.rollback()
-            logger.exception("notification failed for change %s", change_id)
+            logger.error(
+                "notification failed for change %s: %s", change_id, type(e).__name__
+            )
     return result

@@ -112,7 +112,12 @@ async def deliver(
             e,
         )
     except Exception as e:
-        logger.exception("unexpected error for notification %s", notification_id)
+        # Only the type: the text of an unknown exception may hold secrets
+        logger.error(
+            "unexpected error for notification %s: %s",
+            notification_id,
+            type(e).__name__,
+        )
         await session.rollback()
         await _register_unexpected_failure(session, notification_id, e)
         return

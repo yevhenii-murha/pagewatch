@@ -20,9 +20,12 @@ async def process_one(session_maker=async_session_maker, client=None) -> bool:
         monitor_id = monitor.id
         try:
             result = await check_monitor(session, monitor, client)
-        except Exception:
+        except Exception as e:
             await session.rollback()
-            logger.exception("unexpected error for monitor %s", monitor_id)
+            # Only the type: the text may repeat a user's URL or page content
+            logger.error(
+                "unexpected error for monitor %s: %s", monitor_id, type(e).__name__
+            )
             return True
         if result == CheckResult.FAILED:
             logger.warning(
@@ -52,12 +55,12 @@ async def run_forever() -> None:
     while True:
         try:
             worked = await process_one()
-        except Exception:
-            logger.exception("worker iteration failed")
+        except Exception as e:
+            logger.error("worker iteration failed: %s", type(e).__name__)
             worked = False
         try:
             await retry_notifications()
-        except Exception:
-            logger.exception("notification retry failed")
+        except Exception as e:
+            logger.error("notification retry failed: %s", type(e).__name__)
         if not worked:
             await asyncio.sleep(settings.worker_poll_seconds)

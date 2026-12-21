@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,7 +48,19 @@ class Settings(BaseSettings):
     rate_limit_monitor_create_attempts: int = 20  # per user
     rate_limit_monitor_create_window_seconds: float = 3600
 
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_format: Literal["text", "json"] = "text"
+
     model_config = SettingsConfigDict(env_file=".env")
+
+    @field_validator("log_level", "log_format", mode="before")
+    @classmethod
+    def _normalize_case(cls, value: object, info) -> object:
+        # LOG_LEVEL=info and LOG_FORMAT=JSON are accepted; LOG_LEVEL=verbose fails
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        return value.upper() if info.field_name == "log_level" else value.lower()
 
 
 settings = Settings()

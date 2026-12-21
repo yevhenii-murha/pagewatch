@@ -211,7 +211,9 @@ async def test_unexpected_error_leaves_last_error(maker, monitor, caplog, monkey
 
     async with client(crash) as c:
         await process_one(maker, c)
-    assert f"unexpected error for monitor {monitor.id}" in caplog.text
+    assert f"unexpected error for monitor {monitor.id}: RuntimeError" in caplog.text
+    assert "bug" not in caplog.text
+    assert "Traceback" not in caplog.text
     assert (await stored(maker, monitor.id)).last_error == "http_error"
 
 
