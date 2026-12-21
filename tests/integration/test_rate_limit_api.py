@@ -40,7 +40,7 @@ async def test_eleventh_login_is_rejected(client, caplog):
 
     resp = await login(client)
     assert resp.status_code == 429
-    assert resp.json() == {"detail": "Too many requests"}
+    assert resp.json() == {"detail": "Too many requests", "code": "rate_limited"}
     assert 1 <= int(resp.headers["Retry-After"]) <= LOGIN_WINDOW
     # The log names the limit and nothing about the client
     assert "rate limit exceeded: login" in caplog.text

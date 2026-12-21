@@ -3,18 +3,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, rate_limit
 from app.core.config import settings
+from app.core.errors import ErrorResponse
 from app.db.session import get_session
 from app.models.user import User
 from app.schemas.telegram import LinkCodeRead
 from app.services.telegram_link_service import create_link_code, unlink
 
-router = APIRouter(prefix="/telegram", tags=["telegram"])
+router = APIRouter(
+    prefix="/telegram", tags=["telegram"], responses={401: {"model": ErrorResponse}}
+)
 
 
 @router.post(
     "/link-code",
     response_model=LinkCodeRead,
     dependencies=[Depends(rate_limit("link_code", by="user"))],
+    responses={429: {"model": ErrorResponse}},
 )
 async def issue_link_code(
     user: User = Depends(get_current_user),

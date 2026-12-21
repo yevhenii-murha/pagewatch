@@ -2,11 +2,12 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Literal
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, settings
+from app.core.errors import AppError, ErrorCode
 from app.core.rate_limit import limiter
 from app.db.session import get_session
 from app.models.user import User
@@ -26,8 +27,9 @@ async def get_current_user(
             credentials.credentials
         )
     except InvalidTokenError:
-        raise HTTPException(
+        raise AppError(
             status.HTTP_401_UNAUTHORIZED,
+            ErrorCode.INVALID_TOKEN,
             "Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
@@ -42,8 +44,9 @@ def _check_limit(name: str, key: str) -> None:
     if retry_after is not None:
         # Only the limit's name: no IP, email or user ID in the log
         logger.warning("rate limit exceeded: %s", name)
-        raise HTTPException(
+        raise AppError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            ErrorCode.RATE_LIMITED,
             "Too many requests",
             headers={"Retry-After": str(int(retry_after))},
         )
