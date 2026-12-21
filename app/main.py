@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -53,17 +52,24 @@ async def http_exception_handler(
     )
 
 
+VALIDATION_ERROR_KEYS = ("type", "loc", "msg")
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> Response:
     if not is_api_request(request):
         return error_page(request, 422, ErrorCode.VALIDATION_ERROR)
-    # The same detail list as FastAPI's default handler; jsonable_encoder copes
-    # with values such as the exception objects in "ctx"
+    # FastAPI's error list, minus "input" and "ctx": they echo what was sent
+    # (a password, for one) or hold exception objects. Only known keys are kept,
+    # so a field added by a future pydantic cannot leak either.
+    detail = [
+        {key: error[key] for key in VALIDATION_ERROR_KEYS if key in error}
+        for error in exc.errors()
+    ]
     return JSONResponse(
-        jsonable_encoder({"detail": exc.errors(), "code": ErrorCode.VALIDATION_ERROR}),
-        status_code=422,
+        {"detail": detail, "code": ErrorCode.VALIDATION_ERROR}, status_code=422
     )
 
 

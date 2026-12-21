@@ -79,7 +79,8 @@ async def test_validation_error_keeps_fastapi_detail_list(client):
 
 
 async def test_validation_error_with_exception_in_context(client):
-    # A failing field_validator puts the ValueError object into "ctx"
+    # A failing field_validator puts the ValueError object into "ctx", which
+    # the response no longer carries
     headers = await auth_headers(client)
     resp = await client.patch(
         "/api/v1/auth/me", json={"language": "xx"}, headers=headers
@@ -267,3 +268,33 @@ def test_openapi_success_responses_are_unchanged():
     assert response_ref(op, "201") == "#/components/schemas/MonitorRead"
     schema = app.openapi()["components"]["schemas"]["ErrorResponse"]
     assert set(schema["required"]) == {"detail", "code"}
+
+
+# 422 bodies carry no submitted values
+
+
+@pytest.mark.parametrize(
+    ("password", "error_type"),
+    [("s3cret!", "string_too_short"), ("п" * 40, "value_error")],
+)
+async def test_validation_error_does_not_echo_input(client, password, error_type):
+    resp = await register(client, password=password)
+    assert_error(resp, 422, "validation_error")
+    [error] = resp.json()["detail"]
+    assert set(error) == {"type", "loc", "msg"}
+    assert error["type"] == error_type
+    assert error["loc"] == ["body", "password"]
+    assert error["msg"]
+    assert password not in resp.text
+
+
+async def test_validator_error_has_no_ctx(client):
+    headers = await auth_headers(client)
+    resp = await client.patch(
+        "/api/v1/auth/me", json={"language": "xx-secret"}, headers=headers
+    )
+    assert_error(resp, 422, "validation_error")
+    [error] = resp.json()["detail"]
+    assert set(error) == {"type", "loc", "msg"}
+    assert error["type"] == "value_error"
+    assert error["msg"] == "Value error, Unsupported language: xx-secret"
