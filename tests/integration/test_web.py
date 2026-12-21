@@ -182,8 +182,9 @@ async def test_register_with_taken_email(client):
     ("email", "password", "message"),
     [
         ("not-an-email", PASSWORD, "Enter a valid email address."),
-        (EMAIL, "short", "The password must be 8 to 72 characters long."),
-        (EMAIL, "x" * 73, "The password must be 8 to 72 characters long."),
+        (EMAIL, "short", "The password must have at least 8 characters"),
+        (EMAIL, "x" * 73, "no longer than 72 bytes"),
+        (EMAIL, "п" * 40, "no longer than 72 bytes"),
     ],
 )
 async def test_register_validation_shows_form(client, email, password, message):

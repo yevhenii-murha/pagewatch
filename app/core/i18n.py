@@ -24,7 +24,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_register_title": "Create an account",
         "web_email": "Email",
         "web_password": "Password",
-        "web_password_hint": "8 to 72 characters",
+        "web_password_hint": (
+            "At least 8 characters, no longer than 72 bytes (about 36 Cyrillic letters)"
+        ),
         "web_login_button": "Sign in",
         "web_register_button": "Create account",
         "web_no_account": "No account yet?",
@@ -33,7 +35,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_login_failed": "Invalid email or password.",
         "web_email_taken": "This email is already registered.",
         "web_invalid_email": "Enter a valid email address.",
-        "web_password_length": "The password must be 8 to 72 characters long.",
+        "web_password_length": (
+            "The password must have at least 8 characters and be no longer "
+            "than 72 bytes (about 36 Cyrillic letters)."
+        ),
         "web_monitors_title": "Your monitors",
         "web_no_monitors": "You have no monitors yet.",
         "web_col_name": "Name",
@@ -103,7 +108,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_register_title": "Створення акаунта",
         "web_email": "Email",
         "web_password": "Пароль",
-        "web_password_hint": "Від 8 до 72 символів",
+        "web_password_hint": (
+            "Щонайменше 8 символів, не довший за 72 байти "
+            "(приблизно 36 кириличних літер)"
+        ),
         "web_login_button": "Увійти",
         "web_register_button": "Створити акаунт",
         "web_no_account": "Ще немає акаунта?",
@@ -112,7 +120,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_login_failed": "Невірний email або пароль.",
         "web_email_taken": "Цей email уже зареєстровано.",
         "web_invalid_email": "Введіть правильну адресу email.",
-        "web_password_length": "Пароль має містити від 8 до 72 символів.",
+        "web_password_length": (
+            "Пароль має містити щонайменше 8 символів і бути не довшим "
+            "за 72 байти (приблизно 36 кириличних літер)."
+        ),
         "web_monitors_title": "Ваші монітори",
         "web_no_monitors": "У вас ще немає моніторів.",
         "web_col_name": "Назва",

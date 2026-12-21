@@ -6,6 +6,9 @@ import jwt
 
 from app.core.config import settings
 
+# bcrypt only looks at the first 72 bytes, and bcrypt 5 raises ValueError beyond
+BCRYPT_MAX_BYTES = 72
+
 
 def _create_token(user_id: uuid.UUID, token_type: str, expires_delta: timedelta) -> str:
     now = datetime.now(UTC)
@@ -44,4 +47,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    encoded = password.encode()
+    if len(encoded) > BCRYPT_MAX_BYTES:
+        # No stored password can be this long: registration rejects it
+        return False
+    return bcrypt.checkpw(encoded, password_hash.encode())

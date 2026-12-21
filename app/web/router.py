@@ -33,9 +33,6 @@ from app.web.templating import render
 # before it can count against a rate limit.
 router = APIRouter(include_in_schema=False, dependencies=[Depends(verify_csrf)])
 
-# bcrypt 5 refuses longer passwords with ValueError instead of failing the check
-MAX_PASSWORD_BYTES = 72
-
 KNOWN_CHECK_ERRORS = frozenset(CheckErrorCode)
 
 
@@ -63,8 +60,6 @@ async def login(
 ):
     target = safe_next(next)
     try:
-        if len(password.encode()) > MAX_PASSWORD_BYTES:
-            raise InvalidCredentialsError
         access_token, _ = await AuthService(session).login(email, password)
     except InvalidCredentialsError:
         # One message for an unknown email and a wrong password alike

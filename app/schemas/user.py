@@ -4,11 +4,20 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.core.i18n import SUPPORTED_LANGUAGES
+from app.core.security import BCRYPT_MAX_BYTES
 
 
 class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, v: str) -> str:
+        # The limit is in bytes: 40 Cyrillic letters are 80 bytes in UTF-8
+        if len(v.encode()) > BCRYPT_MAX_BYTES:
+            raise ValueError(f"Password must be at most {BCRYPT_MAX_BYTES} bytes")
+        return v
 
 
 class UserRead(BaseModel):
