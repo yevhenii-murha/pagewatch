@@ -8,7 +8,8 @@ from app.services.notifier.base import NotificationError, PermanentNotificationE
 
 TIMEOUT_SECONDS = 10.0
 
-_TOKEN_IN_URL = re.compile(r"/bot[^/\s]+/sendMessage")
+# Any Bot API method: sendMessage here, getUpdates in the bot process
+_TOKEN_IN_URL = re.compile(r"/bot[^/\s]+/")
 
 
 class _RedactTokenFilter(logging.Filter):
@@ -16,7 +17,7 @@ class _RedactTokenFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        redacted = _TOKEN_IN_URL.sub("/bot***/sendMessage", message)
+        redacted = _TOKEN_IN_URL.sub("/bot***/", message)
         if redacted != message:
             record.msg = redacted
             record.args = ()
