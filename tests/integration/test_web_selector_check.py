@@ -171,6 +171,16 @@ async def test_selector_errors(client, site, headers, selector, message):
     assert "excerpt" not in resp.text
 
 
+async def test_too_much_text(client, site, monkeypatch):
+    monkeypatch.setattr(settings, "extract_max_chars", 1000)
+    site.handler = lambda request: httpx.Response(200, html="<div>" * 50 + "x" * 50)
+    await signed_in(client)
+    resp = await post(client, NEW, form(css_selector="div"), headers=HTMX)
+    assert_html(resp, 200)
+    assert "The page is too large" in resp.text
+    assert "excerpt" not in resp.text
+
+
 @pytest.mark.parametrize(
     ("status_code", "message"),
     [

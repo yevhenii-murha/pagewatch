@@ -9,6 +9,7 @@ from app.services.check_errors import CheckErrorCode
 from app.services.extractor import (
     InvalidSelectorError,
     SelectorNotFoundError,
+    TextTooLargeError,
     extract,
 )
 from app.services.fetcher import FetchError, fetch
@@ -41,4 +42,6 @@ async def load_page_text(
         raise PageTextError(CheckErrorCode.SELECTOR_NOT_FOUND) from None
     except InvalidSelectorError:
         raise PageTextError(CheckErrorCode.INVALID_SELECTOR) from None
+    except TextTooLargeError:
+        raise PageTextError(CheckErrorCode.TOO_LARGE) from None
     return PageText(extracted.text, extracted.matches, page.status_code)

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     fetch_timeout_seconds: float = 15.0
     fetch_max_bytes: int = 2_000_000
     fetch_max_redirects: int = 5
+    # Characters of extracted text, before whitespace is normalized. Nested matches
+    # repeat their text, so a small page can yield far more than fetch_max_bytes
+    extract_max_chars: int = Field(default=500_000, gt=0)
     # Says honestly who is asking and where to read about it. Printable ASCII only,
     # with no blanks around it: anything else would break every request, so it
     # fails at startup instead

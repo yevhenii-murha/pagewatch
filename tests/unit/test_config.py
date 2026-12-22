@@ -26,6 +26,12 @@ def make_settings(**values):
     )
 
 
+@pytest.mark.parametrize("value", [0, -1])
+def test_text_limit_must_be_positive(value):
+    with pytest.raises(ValidationError):
+        make_settings(extract_max_chars=value)
+
+
 def test_default_user_agent_names_pagewatch(monkeypatch):
     monkeypatch.delenv("FETCH_USER_AGENT", raising=False)
     assert make_settings().fetch_user_agent == (

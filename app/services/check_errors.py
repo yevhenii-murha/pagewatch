@@ -11,7 +11,7 @@ class CheckErrorCode(StrEnum):
     HTTP_ERROR = "http_error"  # any other response that is not 2xx
     INVALID_REDIRECT = "invalid_redirect"  # no usable Location header
     BLOCKED_URL = "blocked_url"  # rejected by the SSRF check
-    TOO_LARGE = "too_large"
+    TOO_LARGE = "too_large"  # the response, or the text extracted from it
     TOO_MANY_REDIRECTS = "too_many_redirects"
     SELECTOR_NOT_FOUND = "selector_not_found"
     INVALID_SELECTOR = "invalid_selector"

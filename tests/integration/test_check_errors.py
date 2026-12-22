@@ -103,6 +103,16 @@ async def test_failure_code_is_stored(
     assert (saved.last_error, saved.consecutive_failures) == (code, 1)
 
 
+async def test_too_much_extracted_text(maker, session, monitor, monkeypatch):
+    # A small page: only the nested matches make the text large
+    monkeypatch.setattr(settings, "extract_max_chars", 1000)
+    monitor.css_selector = "div"
+    page = respond(200, text="<div>" * 50 + "x" * 50)
+    assert await check(session, monitor, page) == CheckResult.FAILED
+    saved = await stored(maker, monitor.id)
+    assert (saved.last_error, saved.consecutive_failures) == ("too_large", 1)
+
+
 async def test_blocked_monitor_url(maker, session, monitor):
     monitor.url = "http://127.0.0.1/"
     await check(session, monitor, respond(200, text=PAGE))
