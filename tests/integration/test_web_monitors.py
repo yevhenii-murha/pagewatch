@@ -1,6 +1,7 @@
 import json
 import re
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
@@ -11,7 +12,7 @@ from app.models.monitor import Monitor
 from app.models.user import User
 from app.services import monitor_service
 from tests.integration.test_monitors import auth_headers, payload
-from tests.integration.test_web import csrf, signed_in
+from tests.integration.test_web import EMAIL, csrf, signed_in
 
 URL = "http://8.8.8.8/page"
 OTHER_URL = "http://8.8.4.4/other"
@@ -557,6 +558,81 @@ async def test_failed_check_is_explained_in_the_list(client, db):
         page = await client.get("/monitors")
         assert f"<span>{prefix}The page is too large</span>" in page.text
         assert f'class="label label-{status}"' in page.text
+
+
+# Order of the list
+
+
+# (name, status, last_error) from the oldest to the newest: the groups are mixed,
+# with two monitors in each
+MIXED_MONITORS = [
+    ("error-old", "error", "http_error"),
+    ("active-old", "active", None),
+    ("paused-old", "paused", None),
+    ("failing-old", "active", "timeout"),
+    ("paused-failed-new", "paused", "timeout"),
+    ("failing-new", "active", "dns_failed"),
+    ("error-new", "error", "too_large"),
+    ("active-new", "active", None),
+]
+
+
+async def add_monitors(db, email, monitors) -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    async with db() as s:
+        user_id = await s.scalar(select(User.id).where(User.email == email))
+        for i, (name, status, last_error) in enumerate(monitors):
+            s.add(
+                Monitor(
+                    user_id=user_id,
+                    name=name,
+                    url=URL,
+                    status=status,
+                    last_error=last_error,
+                    created_at=start + timedelta(hours=i),
+                )
+            )
+        await s.commit()
+
+
+async def listed_names(client) -> list[str]:
+    page = await client.get("/monitors")
+    assert_html(page, 200)
+    return re.findall(r'<h2><a href="/monitors/[^"]+/changes">([^<]+)</a>', page.text)
+
+
+async def test_list_shows_problem_monitors_first(client, db):
+    await signed_in(client)
+    await add_monitors(db, EMAIL, MIXED_MONITORS)
+    # Within each group the newest is first, as before
+    assert await listed_names(client) == [
+        "error-new",
+        "error-old",
+        "failing-new",
+        "failing-old",
+        "active-new",
+        "active-old",
+        "paused-failed-new",
+        "paused-old",
+    ]
+
+
+async def test_sorted_list_has_only_own_monitors(client, db):
+    await auth_headers(client, "other@example.com")
+    await add_monitors(db, "other@example.com", [("foreign", "error", "timeout")])
+    await signed_in(client)
+    await add_monitors(db, EMAIL, [("mine", "active", None)])
+    assert await listed_names(client) == ["mine"]
+
+
+async def test_api_list_keeps_newest_first(client, db):
+    await signed_in(client)
+    await add_monitors(db, EMAIL, MIXED_MONITORS)
+    bearer = {"Authorization": f"Bearer {client.cookies['pw_session']}"}
+    resp = await client.get("/api/v1/monitors", headers=bearer)
+    assert resp.status_code == 200
+    names = [monitor["name"] for monitor in resp.json()]
+    assert names == [name for name, _, _ in reversed(MIXED_MONITORS)]
 
 
 # HTMX errors

@@ -247,6 +247,16 @@ SERVICE_ERRORS: dict[type[Exception], tuple[str, str, int]] = {
 SERVICE_ERROR_TYPES = tuple(SERVICE_ERRORS)
 
 
+def _attention_rank(monitor: Monitor) -> int:
+    """The monitor's group in the list: the lower, the sooner it needs a look."""
+    if monitor.status == "error":
+        return 0
+    if monitor.status == "paused":
+        # Stopped on purpose, so an old failure does not matter
+        return 3
+    return 1 if monitor.last_error else 2
+
+
 @router.get("/monitors")
 async def monitors_page(
     request: Request,
@@ -254,7 +264,9 @@ async def monitors_page(
     session: AsyncSession = Depends(get_session),
 ):
     monitors = await MonitorService(session).list(user.id)
-    rows = [_monitor_view(m) for m in monitors]
+    # Only here, so the API keeps its order. The list is complete (no limit), and
+    # sorted() is stable: within a group the newest monitors stay first.
+    rows = [_monitor_view(m) for m in sorted(monitors, key=_attention_rank)]
     return render(request, "monitors.html", {"rows": rows}, user=user)
 
 
