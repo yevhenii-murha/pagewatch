@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Monitor
@@ -16,13 +16,23 @@ class ChangeRepository:
         await self.session.flush()
         return change
 
+    async def count_for_monitor(self, monitor_id: uuid.UUID) -> int:
+        result = await self.session.execute(
+            select(func.count())
+            .select_from(Change)
+            .where(Change.monitor_id == monitor_id)
+        )
+        return result.scalar_one()
+
     async def list_for_monitor(
         self, monitor_id: uuid.UUID, limit: int, offset: int
     ) -> list[Change]:
         result = await self.session.execute(
             select(Change)
             .where(Change.monitor_id == monitor_id)
-            .order_by(Change.detected_at.desc())
+            # The ID settles equal times, so a change cannot repeat or go missing
+            # between two pages
+            .order_by(Change.detected_at.desc(), Change.id.desc())
             .limit(limit)
             .offset(offset)
         )

@@ -1,24 +1,16 @@
 import re
 
 from app.core.i18n import DEFAULT_LANGUAGE, translate
+from app.services.diff_service import split_diff
 from app.services.summary.base import Importance, Summary
 
 _NUMBER = re.compile(r"\d[\d\s.,]*\d|\d")
 
 
 def parse_diff(diff: str) -> tuple[list[str], list[str]]:
-    removed: list[str] = []
-    added: list[str] = []
-    lines = diff.splitlines()
-    if len(lines) >= 2 and lines[0].startswith("--- ") and lines[1].startswith("+++ "):
-        lines = lines[2:]
-    for line in lines:
-        if line.startswith("@@"):
-            continue
-        if line.startswith("-"):
-            removed.append(line[1:].strip())
-        elif line.startswith("+"):
-            added.append(line[1:].strip())
+    lines = split_diff(diff)
+    removed = [line.text.strip() for line in lines if line.kind == "removed"]
+    added = [line.text.strip() for line in lines if line.kind == "added"]
     return removed, added
 
 

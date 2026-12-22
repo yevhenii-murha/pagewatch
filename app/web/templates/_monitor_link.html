@@ -1,0 +1,5 @@
+{# The monitored page's address: a link only if safe_link allowed it #}
+<p class="url">
+  {%- if link %}<a href="{{ link }}" rel="noopener noreferrer">{{ monitor.url }}</a>
+  {%- else %}<span class="muted">{{ monitor.url }}</span>{% endif -%}
+</p>

@@ -1,0 +1,5 @@
+{# The summary as it was saved: it is not translated again #}
+{% if change.ai_summary %}{{ change.ai_summary }}
+{%- elif change.summary_status == "failed" %}<span class="muted">{{ t("web_summary_failed") }}</span>
+{%- else %}<span class="muted">{{ t("web_summary_pending") }}</span>
+{%- endif %}

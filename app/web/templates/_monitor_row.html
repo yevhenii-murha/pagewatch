@@ -1,5 +1,5 @@
 <tr id="monitor-{{ row.id }}">
-  <td>{{ row.name }}</td>
+  <td><a href="/monitors/{{ row.id }}/changes">{{ row.name }}</a></td>
   <td class="url">{{ row.url }}</td>
   <td><span class="status status-{{ row.status_key }}">{{ t(row.status_key) }}</span></td>
   <td>{{ t("web_interval_minutes", minutes=row.interval_minutes) }}</td>

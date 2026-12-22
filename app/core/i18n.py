@@ -93,6 +93,28 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Its history of changes is deleted too. This cannot be undone."
         ),
         "web_delete_button": "Delete monitor",
+        "web_changes_title": "Changes",
+        "web_change_title": "Change",
+        "web_no_changes": (
+            "No changes have been found yet. They will appear here when "
+            "the page changes."
+        ),
+        "web_col_detected": "Detected",
+        "web_col_summary": "Summary",
+        "web_summary_pending": "The summary is not ready yet",
+        "web_summary_failed": "The summary could not be created",
+        "web_newer": "← Newer",
+        "web_older": "Older →",
+        "web_page_of": "Page {page} of {pages}",
+        "web_pagination": "Pages of the history",
+        "web_back_to_monitors": "← All monitors",
+        "web_back_to_changes": "← All changes of this monitor",
+        "web_diff_title": "What changed",
+        "web_diff_legend": "− removed line, + added line",
+        "web_diff_truncated": (
+            "The change is too large to show in full. Only its beginning is "
+            "shown (lines: {count})."
+        ),
         # Why a check failed (Monitor.last_error)
         "check_error_fetch_failed": "The page could not be reached",
         "check_error_dns_failed": "The site's address could not be found",
@@ -217,6 +239,27 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Історію його змін теж буде видалено. Цю дію не можна скасувати."
         ),
         "web_delete_button": "Видалити монітор",
+        "web_changes_title": "Зміни",
+        "web_change_title": "Зміна",
+        "web_no_changes": (
+            "Змін ще не виявлено. Вони з'являться тут, коли сторінка зміниться."
+        ),
+        "web_col_detected": "Виявлено",
+        "web_col_summary": "Підсумок",
+        "web_summary_pending": "Підсумок ще не готовий",
+        "web_summary_failed": "Не вдалося створити підсумок",
+        "web_newer": "← Новіші",
+        "web_older": "Старіші →",
+        "web_page_of": "Сторінка {page} з {pages}",
+        "web_pagination": "Сторінки історії",
+        "web_back_to_monitors": "← Усі монітори",
+        "web_back_to_changes": "← Усі зміни цього монітора",
+        "web_diff_title": "Що змінилося",
+        "web_diff_legend": "− видалений рядок, + доданий рядок",
+        "web_diff_truncated": (
+            "Зміна завелика, щоб показати її повністю. Показано лише початок "
+            "(рядків: {count})."
+        ),
         # Причина збою перевірки (Monitor.last_error)
         "check_error_fetch_failed": "Не вдалося відкрити сторінку",
         "check_error_dns_failed": "Не вдалося знайти адресу сайту",

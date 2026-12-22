@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t("web_change_title") }}: {{ monitor.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/monitors/{{ monitor.id }}/changes">{{ t("web_back_to_changes") }}</a></p>
+  <h1 class="wrap">{{ t("web_change_title") }}: {{ monitor.name }}</h1>
+  {% include "_monitor_link.html" %}
+  <p class="muted">{{ detected_at }}</p>
+  <h2>{{ t("web_col_summary") }}</h2>
+  <p class="wrap">{% include "_change_summary.html" %}</p>
+  <h2>{{ t("web_diff_title") }}</h2>
+  <p class="hint">{{ t("web_diff_legend") }}</p>
+  {# Spaces are significant inside .diff-text, so nothing is added around it #}
+  <div class="diff">
+    {% for line in lines %}
+    {% if line.kind == "hunk" %}
+    {% if not loop.first %}<div class="diff-line diff-hunk">⋯</div>{% endif %}
+    {% else %}
+    <div class="diff-line diff-{{ line.kind }}"><span class="diff-mark">{{ {"removed": "−", "added": "+"}.get(line.kind, "") }}</span><span class="diff-text">{{ line.text }}</span></div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% if truncated %}
+  <p class="notice">{{ t("web_diff_truncated", count=lines | length) }}</p>
+  {% endif %}
+</section>
+{% endblock %}

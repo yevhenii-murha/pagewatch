@@ -8,6 +8,7 @@
   --danger: #b42318;
   --danger-bg: #fef3f2;
   --ok: #1a7f37;
+  --ok-bg: #eefbf1;
   --radius: 8px;
 }
 
@@ -233,6 +234,73 @@ th {
   color: var(--muted);
   font-weight: 500;
   font-size: 0.875rem;
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+/* Text from monitored pages may have no spaces to break at */
+.wrap,
+p.url {
+  overflow-wrap: anywhere;
+}
+
+td.time {
+  white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.notice {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.diff {
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 0.875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.diff-line {
+  display: flex;
+  padding: 0 0.5rem;
+}
+
+.diff-mark {
+  flex: 0 0 1.5rem;
+}
+
+.diff-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-removed {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.diff-added {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.diff-hunk {
+  color: var(--muted);
+  background: var(--bg);
 }
 
 td.url {

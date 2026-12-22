@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Form, Request, status
@@ -21,6 +21,13 @@ from app.services.auth_service import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
 )
+from app.services.change_service import (
+    ChangeNotFoundError,
+    ChangeService,
+)
+from app.services.change_service import (
+    MonitorNotFoundError as ChangeMonitorNotFoundError,
+)
 from app.services.check_errors import CheckErrorCode
 from app.services.monitor_service import (
     InvalidMonitorPatternError,
@@ -29,6 +36,7 @@ from app.services.monitor_service import (
     MonitorNotFoundError,
     MonitorService,
 )
+from app.web.change_pages import page_number, safe_link, visible_diff
 from app.web.csrf import CSRF_COOKIE, verify_csrf
 from app.web.deps import (
     clear_session_cookie,
@@ -48,6 +56,7 @@ from app.web.templating import render
 router = APIRouter(include_in_schema=False, dependencies=[Depends(verify_csrf)])
 
 KNOWN_CHECK_ERRORS = frozenset(CheckErrorCode)
+CHANGES_PER_PAGE = 20
 
 
 def _redirect(location: str) -> RedirectResponse:
@@ -148,6 +157,10 @@ async def logout() -> Response:
     return response
 
 
+def _utc(value: datetime) -> str:
+    return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
 def _row(m: Monitor) -> dict[str, object]:
     """What one row of the monitor table shows."""
     return {
@@ -157,11 +170,7 @@ def _row(m: Monitor) -> dict[str, object]:
         "status": m.status,
         "status_key": f"web_status_{m.status}",
         "interval_minutes": m.interval_minutes,
-        "last_checked_at": (
-            m.last_checked_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-            if m.last_checked_at
-            else None
-        ),
+        "last_checked_at": _utc(m.last_checked_at) if m.last_checked_at else None,
         "error_key": (
             f"check_error_{m.last_error}"
             if m.last_error in KNOWN_CHECK_ERRORS
@@ -392,3 +401,62 @@ async def delete_monitor(
     except MonitorNotFoundError:
         raise _monitor_not_found() from None
     return _redirect("/monitors")
+
+
+@router.get("/monitors/{monitor_id}/changes")
+async def changes_page(
+    request: Request,
+    monitor_id: str,
+    # A str: a page that is not a number shows the first page, not a 422
+    page: str = "1",
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        history = await ChangeService(session).get_page(
+            user.id, uuid.UUID(monitor_id), page_number(page), CHANGES_PER_PAGE
+        )
+    except (ValueError, ChangeMonitorNotFoundError):
+        raise _monitor_not_found() from None
+    return render(
+        request,
+        "changes.html",
+        {
+            "monitor": history.monitor,
+            "link": safe_link(history.monitor.url),
+            "rows": [(c, _utc(c.detected_at)) for c in history.changes],
+            "page": history.page,
+            "pages": history.pages,
+        },
+        user=user,
+    )
+
+
+@router.get("/changes/{change_id}")
+async def change_page(
+    request: Request,
+    change_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        change = await ChangeService(session).get(user.id, uuid.UUID(change_id))
+        monitor = await MonitorService(session).get(user.id, change.monitor_id)
+    except (ValueError, ChangeNotFoundError, MonitorNotFoundError):
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, ErrorCode.CHANGE_NOT_FOUND, "Change not found"
+        ) from None
+    lines, truncated = visible_diff(change.diff_text)
+    return render(
+        request,
+        "change.html",
+        {
+            "monitor": monitor,
+            "link": safe_link(monitor.url),
+            "change": change,
+            "detected_at": _utc(change.detected_at),
+            "lines": lines,
+            "truncated": truncated,
+        },
+        user=user,
+    )
