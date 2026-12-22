@@ -560,6 +560,26 @@ async def test_failed_check_is_explained_in_the_list(client, db):
         assert f'class="label label-{status}"' in page.text
 
 
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("en", "The site does not allow automated checks"),
+        ("uk", "Сайт не дозволяє автоматичні перевірки"),
+    ],
+)
+async def test_denied_access_is_explained(client, db, language, message):
+    await signed_in(client)
+    await create(client)
+    async with db() as s:
+        await s.execute(update(User).values(language=language))
+        await s.execute(
+            update(Monitor).values(status="error", last_error="access_denied")
+        )
+        await s.commit()
+    page = await client.get("/monitors")
+    assert f"<span>{message}</span>" in page.text
+
+
 # Order of the list
 
 

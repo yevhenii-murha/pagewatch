@@ -78,6 +78,8 @@ def resolve_nothing(*args, **kwargs):
 
 FETCH_FAILURES = [
     (network_error, CheckErrorCode.FETCH_FAILED),
+    (respond(401, text=PAGE), CheckErrorCode.ACCESS_DENIED),
+    (respond(403, text=PAGE), CheckErrorCode.ACCESS_DENIED),
     (respond(500, text=PAGE), CheckErrorCode.HTTP_ERROR),
     (respond(404, text=PAGE), CheckErrorCode.HTTP_ERROR),
     (respond(304), CheckErrorCode.HTTP_ERROR),
@@ -169,6 +171,7 @@ async def test_unchanged_check_also_clears(maker, session, monitor):
     [
         network_error,
         respond(500, text=f"error at {URL} {SELECTOR}"),
+        respond(403, text=f"cannot open {URL} {SELECTOR}"),
         redirect_to("http://10.0.0.1/secret"),
         respond(200, text="<p>nothing</p>"),
     ],
@@ -228,7 +231,8 @@ async def test_unexpected_error_leaves_last_error(maker, monitor, caplog, monkey
     assert (await stored(maker, monitor.id)).last_error == "http_error"
 
 
-async def test_api_returns_last_error(client, engine):
+@pytest.mark.parametrize("code", ["selector_not_found", "access_denied"])
+async def test_api_returns_last_error(client, engine, code):
     headers = await auth_headers(client)
     created = await client.post(
         "/api/v1/monitors", json={"name": "m", "url": URL}, headers=headers
@@ -238,13 +242,13 @@ async def test_api_returns_last_error(client, engine):
 
     maker = async_sessionmaker(engine)
     async with maker() as s:
-        await s.execute(update(Monitor).values(last_error="selector_not_found"))
+        await s.execute(update(Monitor).values(last_error=code))
         await s.commit()
 
     resp = await client.get(f"/api/v1/monitors/{monitor_id}", headers=headers)
-    assert resp.json()["last_error"] == "selector_not_found"
+    assert resp.json()["last_error"] == code
     [listed] = (await client.get("/api/v1/monitors", headers=headers)).json()
-    assert listed["last_error"] == "selector_not_found"
+    assert listed["last_error"] == code
 
 
 @pytest.mark.parametrize("blank", ["", "   ", "\t\n"])

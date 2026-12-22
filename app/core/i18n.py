@@ -178,6 +178,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         # Why a check failed (Monitor.last_error)
         "check_error_fetch_failed": "The page could not be reached",
         "check_error_dns_failed": "The site's address could not be found",
+        "check_error_access_denied": "The site does not allow automated checks",
         "check_error_http_error": "The site answered with an error",
         "check_error_invalid_redirect": "The site sent a broken redirect",
         "check_error_blocked_url": "The address is not allowed",
@@ -383,6 +384,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         # Причина збою перевірки (Monitor.last_error)
         "check_error_fetch_failed": "Не вдалося відкрити сторінку",
         "check_error_dns_failed": "Не вдалося знайти адресу сайту",
+        "check_error_access_denied": "Сайт не дозволяє автоматичні перевірки",
         "check_error_http_error": "Сайт відповів помилкою",
         "check_error_invalid_redirect": "Сайт надіслав хибне перенаправлення",
         "check_error_blocked_url": "Ця адреса заборонена",

@@ -1,6 +1,8 @@
 import httpx
 import pytest
 
+from app.core.config import settings
+from app.services.check_errors import CheckErrorCode
 from app.services.fetcher import FetchError, fetch
 
 
@@ -77,3 +79,40 @@ async def test_fetch_response_too_large(monkeypatch):
     async with make_client(handler) as client:
         with pytest.raises(FetchError, match="too large"):
             await fetch("http://8.8.8.8/", client)
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (401, CheckErrorCode.ACCESS_DENIED),
+        (403, CheckErrorCode.ACCESS_DENIED),
+        (400, CheckErrorCode.HTTP_ERROR),
+        (404, CheckErrorCode.HTTP_ERROR),
+        (407, CheckErrorCode.HTTP_ERROR),
+        (429, CheckErrorCode.HTTP_ERROR),
+        (500, CheckErrorCode.HTTP_ERROR),
+        (503, CheckErrorCode.HTTP_ERROR),
+    ],
+)
+async def test_error_code_by_status(status, code):
+    async with make_client(lambda request: httpx.Response(status)) as client:
+        with pytest.raises(FetchError) as caught:
+            await fetch("http://8.8.8.8/", client)
+    assert caught.value.code == code
+
+
+async def test_user_agent_is_sent_on_every_hop(monkeypatch):
+    monkeypatch.setattr(settings, "fetch_user_agent", "Pagewatch/test (+http://x)")
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.host, request.headers.get_list("user-agent")))
+        if request.url.host == "8.8.8.8":
+            return httpx.Response(302, headers={"location": "http://1.1.1.1/final"})
+        return httpx.Response(200, text="done")
+
+    async with make_client(handler) as client:
+        await fetch("http://8.8.8.8/start", client)
+    # Exactly one value: httpx's own default is replaced, not added to
+    agent = ["Pagewatch/test (+http://x)"]
+    assert seen == [("8.8.8.8", agent), ("1.1.1.1", agent)]

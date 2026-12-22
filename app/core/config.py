@@ -1,7 +1,9 @@
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app import __version__
 
 
 class Settings(BaseSettings):
@@ -18,7 +20,15 @@ class Settings(BaseSettings):
     fetch_timeout_seconds: float = 15.0
     fetch_max_bytes: int = 2_000_000
     fetch_max_redirects: int = 5
-    fetch_user_agent: str = "PagewatchBot/0.1"
+    # Says honestly who is asking and where to read about it. Printable ASCII only,
+    # with no blanks around it: anything else would break every request, so it
+    # fails at startup instead
+    fetch_user_agent: str = Field(
+        default=(
+            f"Pagewatch/{__version__} (+https://github.com/yevhenii-murha/pagewatch)"
+        ),
+        pattern=r"^[!-~]([ -~]*[!-~])?$",
+    )
 
     max_consecutive_failures: int = 5
 

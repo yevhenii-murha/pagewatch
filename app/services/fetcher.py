@@ -9,6 +9,7 @@ from app.services.check_errors import CheckErrorCode
 # Only these carry a Location to follow; 300 and 304 do not, though httpx counts
 # them in is_redirect
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+ACCESS_DENIED_STATUSES = frozenset({401, 403})
 
 
 class FetchError(Exception):
@@ -30,7 +31,6 @@ async def fetch(url: str, client: httpx.AsyncClient | None = None) -> FetchResul
         client = httpx.AsyncClient(
             timeout=settings.fetch_timeout_seconds,
             follow_redirects=False,
-            headers={"User-Agent": settings.fetch_user_agent},
         )
     try:
         return await _fetch_with_redirects(client, url)
@@ -40,6 +40,9 @@ async def fetch(url: str, client: httpx.AsyncClient | None = None) -> FetchResul
 
 
 async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchResult:
+    # Set on each request, not on the client, so every hop carries it whichever
+    # client is used
+    headers = {"User-Agent": settings.fetch_user_agent}
     current = url
     for _ in range(settings.fetch_max_redirects + 1):
         try:
@@ -50,7 +53,7 @@ async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchRes
             raise FetchError(f"Unsafe URL: {e}", CheckErrorCode.BLOCKED_URL) from None
 
         try:
-            async with client.stream("GET", current) as resp:
+            async with client.stream("GET", current, headers=headers) as resp:
                 if resp.status_code in REDIRECT_STATUSES:
                     location = resp.headers.get("location")
                     if not location:
@@ -60,6 +63,11 @@ async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchRes
                         )
                     current = urljoin(current, location)
                     continue
+
+                if resp.status_code in ACCESS_DENIED_STATUSES:
+                    raise FetchError(
+                        f"HTTP {resp.status_code}", CheckErrorCode.ACCESS_DENIED
+                    )
 
                 # Not only 4xx/5xx: a 304 or 300 carries no page to compare either
                 if not resp.is_success:

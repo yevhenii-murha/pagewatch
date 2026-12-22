@@ -7,7 +7,8 @@ class CheckErrorCode(StrEnum):
 
     FETCH_FAILED = "fetch_failed"  # network error or timeout
     DNS_FAILED = "dns_failed"  # the host name does not resolve
-    HTTP_ERROR = "http_error"  # a response other than 2xx
+    ACCESS_DENIED = "access_denied"  # 401 or 403: the site refuses the check
+    HTTP_ERROR = "http_error"  # any other response that is not 2xx
     INVALID_REDIRECT = "invalid_redirect"  # a redirect without a Location header
     BLOCKED_URL = "blocked_url"  # rejected by the SSRF check
     TOO_LARGE = "too_large"
