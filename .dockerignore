@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.*
+
+# Repository and tools
+.git
+.gitattributes
+.gitignore
+.github
+.claude
+CLAUDE.md
+.idea
+.dockerignore
+Dockerfile
+compose.yaml
+
+# Local environment and caches
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+
+# Not needed at run time
+tests
+pyproject.toml

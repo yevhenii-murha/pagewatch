@@ -74,3 +74,16 @@ jobs:
 
       - name: Check that migrations match the models
         run: alembic check
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Build only: the image is neither run nor published
+      - name: Build the Docker image
+        run: docker build --tag pagewatch:ci .

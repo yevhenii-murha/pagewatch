@@ -17,6 +17,11 @@ class Settings(BaseSettings):
 
     test_database_url: str | None = None
 
+    # Read by compose.yaml, not by the app. Declared because Docker Compose uses the
+    # same .env, and an undeclared key there fails at startup
+    postgres_password: str | None = None
+    api_port: int = 8000
+
     fetch_timeout_seconds: float = 15.0
     fetch_max_bytes: int = 2_000_000
     fetch_max_redirects: int = 5

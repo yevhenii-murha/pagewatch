@@ -1,0 +1,101 @@
+# docker compose up -d --build                  database, migrations, API, worker
+# docker compose --profile bot up -d --build    the same and the Telegram bot
+#
+# Values come from .env, but each one is passed on explicitly: DATABASE_URL and
+# TEST_DATABASE_URL from .env point to localhost and must not reach a container.
+
+name: pagewatch
+
+x-app: &app
+  image: pagewatch
+  build: .
+
+x-app-env: &app-env
+  # The password goes into a URL, so it must not contain characters such as @ : / %
+  DATABASE_URL: "postgresql+asyncpg://pagewatch:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/pagewatch"
+  SECRET_KEY: "${SECRET_KEY:?set SECRET_KEY in .env}"
+  LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+  LOG_FORMAT: "${LOG_FORMAT:-text}"
+
+# No value: passed on only when it is set, because the default contains the version
+x-fetch-env: &fetch-env
+  FETCH_USER_AGENT:
+  EXTRACT_MAX_CHARS: "${EXTRACT_MAX_CHARS:-500000}"
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pagewatch
+      # Used only when the volume is empty; changing it later does not change
+      # the password in an existing database
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: pagewatch
+    volumes:
+      # Since version 18 the data is in /var/lib/postgresql/<version>/docker, and
+      # the volume belongs one level above the old /var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the database is being created, a temporary server answers
+      # on the Unix socket only, and that would look healthy too early
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pagewatch", "-d", "pagewatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      <<: [*app-env, *fetch-env]
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      TELEGRAM_BOT_USERNAME: "${TELEGRAM_BOT_USERNAME:-}"
+      RATE_LIMIT_SELECTOR_CHECK_ATTEMPTS: "${RATE_LIMIT_SELECTOR_CHECK_ATTEMPTS:-10}"
+      RATE_LIMIT_SELECTOR_CHECK_WINDOW_SECONDS: "${RATE_LIMIT_SELECTOR_CHECK_WINDOW_SECONDS:-600}"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    # Python ignores SIGTERM as PID 1 and would be killed after 10 s; SIGINT is
+    # the Ctrl+C that the worker and the bot already handle
+    stop_signal: SIGINT
+    environment:
+      <<: [*app-env, *fetch-env]
+      # The worker sends the notifications, so it needs the token as well
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Only one process at a time may poll Telegram with the same token
+  bot:
+    <<: *app
+    profiles: ["bot"]
+    command: ["python", "-m", "app.bot"]
+    restart: unless-stopped
+    stop_signal: SIGINT
+    environment:
+      <<: *app-env
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
