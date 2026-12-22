@@ -82,14 +82,58 @@ h1 {
   font-weight: 500;
 }
 
-.form input {
+.card.form-card {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.card-header h1 {
+  margin: 0;
+}
+
+.form input,
+.form textarea {
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
 }
 
-.form input:focus {
+.form textarea {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  resize: vertical;
+}
+
+.form [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.form-actions button {
+  margin-top: 0;
+}
+
+.form input:focus,
+.form textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -112,6 +156,42 @@ button.button-link {
   background: none;
   color: var(--accent);
   text-decoration: underline;
+}
+
+button.danger {
+  background: var(--danger);
+}
+
+a.button {
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions > * + * {
+  margin-left: 0.75rem;
+}
+
+.inline-form {
+  display: inline;
+  margin: 0;
+}
+
+.danger-link {
+  color: var(--danger);
+}
+
+/* HTMX marks the element while its request runs */
+.htmx-request button {
+  opacity: 0.5;
+  cursor: progress;
 }
 
 .muted,

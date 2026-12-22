@@ -1,9 +1,11 @@
+from collections.abc import Awaitable, Callable
 from urllib.parse import urlsplit
 
 from fastapi import Depends, Request
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import check_limit, require_limit_settings
 from app.core.config import settings
 from app.db.session import get_session
 from app.models.user import User
@@ -82,3 +84,17 @@ async def get_web_user(
     # Lets error pages and the security headers know a session is open
     request.state.web_user = user
     return user
+
+
+def web_rate_limit(name: str) -> Callable[..., Awaitable[None]]:
+    """The API's per-user limit for a page: the same name:user_id counter.
+
+    It runs after get_web_user, so a visitor without a session is sent to the
+    login page rather than counted.
+    """
+    require_limit_settings(name)
+
+    async def by_web_user(user: User = Depends(get_web_user)) -> None:
+        check_limit(name, str(user.id))
+
+    return by_web_user

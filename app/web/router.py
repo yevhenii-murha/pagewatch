@@ -1,4 +1,6 @@
+import uuid
 from datetime import UTC
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import RedirectResponse, Response
@@ -7,9 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import rate_limit
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.security import create_access_token
 from app.db.session import get_session
+from app.models.monitor import Monitor
 from app.models.user import User
+from app.schemas.monitor import MonitorUpdate
 from app.schemas.user import UserCreate
 from app.services.auth_service import (
     AuthService,
@@ -17,7 +22,13 @@ from app.services.auth_service import (
     InvalidCredentialsError,
 )
 from app.services.check_errors import CheckErrorCode
-from app.services.monitor_service import MonitorService
+from app.services.monitor_service import (
+    InvalidMonitorPatternError,
+    InvalidMonitorURLError,
+    MonitorLimitExceededError,
+    MonitorNotFoundError,
+    MonitorService,
+)
 from app.web.csrf import CSRF_COOKIE, verify_csrf
 from app.web.deps import (
     clear_session_cookie,
@@ -25,7 +36,10 @@ from app.web.deps import (
     get_web_user,
     safe_next,
     set_session_cookie,
+    web_rate_limit,
 )
+from app.web.errors import is_htmx
+from app.web.monitor_forms import MonitorForm, field_errors, monitor_form
 from app.web.templating import render
 
 # Every unsafe request to these pages must carry the CSRF token. Router-level
@@ -134,6 +148,84 @@ async def logout() -> Response:
     return response
 
 
+def _row(m: Monitor) -> dict[str, object]:
+    """What one row of the monitor table shows."""
+    return {
+        "id": m.id,
+        "name": m.name,
+        "url": m.url,
+        "status": m.status,
+        "status_key": f"web_status_{m.status}",
+        "interval_minutes": m.interval_minutes,
+        "last_checked_at": (
+            m.last_checked_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+            if m.last_checked_at
+            else None
+        ),
+        "error_key": (
+            f"check_error_{m.last_error}"
+            if m.last_error in KNOWN_CHECK_ERRORS
+            else None
+        ),
+    }
+
+
+def _monitor_not_found() -> AppError:
+    # Also for another user's monitor and a malformed ID: nothing is revealed
+    return AppError(
+        status.HTTP_404_NOT_FOUND, ErrorCode.MONITOR_NOT_FOUND, "Monitor not found"
+    )
+
+
+async def _get_monitor(session: AsyncSession, user: User, monitor_id: str) -> Monitor:
+    try:
+        # A str path parameter rather than UUID: a malformed ID is a 404 page,
+        # like any other missing monitor, not a 422
+        return await MonitorService(session).get(user.id, uuid.UUID(monitor_id))
+    except (ValueError, MonitorNotFoundError):
+        raise _monitor_not_found() from None
+
+
+def _form_page(
+    request: Request,
+    user: User,
+    form: MonitorForm,
+    *,
+    monitor_id: uuid.UUID | None = None,
+    errors: dict[str, str] | None = None,
+    status_code: int = status.HTTP_200_OK,
+) -> Response:
+    return render(
+        request,
+        "monitor_form.html",
+        {"form": form, "monitor_id": monitor_id, "errors": errors or {}},
+        user=user,
+        status_code=status_code,
+    )
+
+
+# The service's refusals: the field to show the message at ("form" for the
+# whole form), the message key and the status code
+SERVICE_ERRORS: dict[type[Exception], tuple[str, str, int]] = {
+    InvalidMonitorURLError: (
+        "url",
+        "error_url_not_allowed",
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ),
+    InvalidMonitorPatternError: (
+        "ignore_patterns",
+        "error_invalid_pattern",
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ),
+    MonitorLimitExceededError: (
+        "form",
+        "error_monitor_limit_reached",
+        status.HTTP_409_CONFLICT,
+    ),
+}
+SERVICE_ERROR_TYPES = tuple(SERVICE_ERRORS)
+
+
 @router.get("/monitors")
 async def monitors_page(
     request: Request,
@@ -141,23 +233,162 @@ async def monitors_page(
     session: AsyncSession = Depends(get_session),
 ):
     monitors = await MonitorService(session).list(user.id)
-    rows = [
-        {
-            "name": m.name,
-            "url": m.url,
-            "status_key": f"web_status_{m.status}",
-            "interval_minutes": m.interval_minutes,
-            "last_checked_at": (
-                m.last_checked_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-                if m.last_checked_at
-                else None
-            ),
-            "error_key": (
-                f"check_error_{m.last_error}"
-                if m.last_error in KNOWN_CHECK_ERRORS
-                else None
-            ),
-        }
-        for m in monitors
-    ]
+    rows = [_row(m) for m in monitors]
     return render(request, "monitors.html", {"rows": rows}, user=user)
+
+
+@router.get("/monitors/new")
+async def new_monitor_form(request: Request, user: User = Depends(get_web_user)):
+    return _form_page(request, user, MonitorForm())
+
+
+@router.post(
+    "/monitors/new",
+    # The API's limit and counter: switching between the two gives no extra tries
+    dependencies=[Depends(web_rate_limit("monitor_create"))],
+)
+async def create_monitor(
+    request: Request,
+    form: MonitorForm = Depends(monitor_form),
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        data = form.to_create()
+    except ValidationError as e:
+        return _form_page(
+            request,
+            user,
+            form,
+            errors=field_errors(e),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    try:
+        await MonitorService(session).create(user.id, data)
+    except SERVICE_ERROR_TYPES as e:
+        field, key, code = SERVICE_ERRORS[type(e)]
+        return _form_page(request, user, form, errors={field: key}, status_code=code)
+    return _redirect("/monitors")
+
+
+@router.get("/monitors/{monitor_id}/edit")
+async def edit_monitor_form(
+    request: Request,
+    monitor_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    monitor = await _get_monitor(session, user, monitor_id)
+    form = MonitorForm.from_monitor(monitor)
+    return _form_page(request, user, form, monitor_id=monitor.id)
+
+
+@router.post("/monitors/{monitor_id}/edit")
+async def edit_monitor(
+    request: Request,
+    monitor_id: str,
+    form: MonitorForm = Depends(monitor_form),
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    # Looked up first, so another user's monitor is a 404 even with bad input
+    monitor = await _get_monitor(session, user, monitor_id)
+    try:
+        data = form.to_update()
+    except ValidationError as e:
+        return _form_page(
+            request,
+            user,
+            form,
+            monitor_id=monitor.id,
+            errors=field_errors(e),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    try:
+        await MonitorService(session).update(user.id, monitor.id, data)
+    except MonitorNotFoundError:
+        raise _monitor_not_found() from None
+    except SERVICE_ERROR_TYPES as e:
+        field, key, code = SERVICE_ERRORS[type(e)]
+        return _form_page(
+            request,
+            user,
+            form,
+            monitor_id=monitor.id,
+            errors={field: key},
+            status_code=code,
+        )
+    return _redirect("/monitors")
+
+
+async def _set_status(
+    request: Request,
+    session: AsyncSession,
+    user: User,
+    monitor_id: str,
+    new_status: Literal["active", "paused"],
+) -> Response:
+    monitor = await _get_monitor(session, user, monitor_id)
+    try:
+        monitor = await MonitorService(session).update(
+            user.id, monitor.id, MonitorUpdate(status=new_status)
+        )
+    except MonitorNotFoundError:
+        raise _monitor_not_found() from None
+    if is_htmx(request):
+        # Only the changed row: HTMX puts it in place of the old one
+        return render(
+            request,
+            "_monitor_row.html",
+            {"row": _row(monitor)},
+            user=user,
+            headers={"Vary": "HX-Request"},
+        )
+    response = _redirect("/monitors")
+    response.headers["Vary"] = "HX-Request"
+    return response
+
+
+@router.post("/monitors/{monitor_id}/pause")
+async def pause_monitor(
+    request: Request,
+    monitor_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await _set_status(request, session, user, monitor_id, "paused")
+
+
+@router.post("/monitors/{monitor_id}/resume")
+async def resume_monitor(
+    request: Request,
+    monitor_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await _set_status(request, session, user, monitor_id, "active")
+
+
+@router.get("/monitors/{monitor_id}/delete")
+async def delete_monitor_form(
+    request: Request,
+    monitor_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    monitor = await _get_monitor(session, user, monitor_id)
+    return render(request, "monitor_delete.html", {"row": _row(monitor)}, user=user)
+
+
+@router.post("/monitors/{monitor_id}/delete")
+async def delete_monitor(
+    monitor_id: str,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    monitor = await _get_monitor(session, user, monitor_id)
+    try:
+        await MonitorService(session).delete(user.id, monitor.id)
+    except MonitorNotFoundError:
+        raise _monitor_not_found() from None
+    return _redirect("/monitors")

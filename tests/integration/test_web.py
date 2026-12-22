@@ -452,9 +452,18 @@ async def test_session_pages_are_not_cached(client):
 async def test_templates_have_no_inline_code():
     from app.web.templating import TEMPLATES_DIR
 
-    for template in TEMPLATES_DIR.glob("*.html"):
+    for template in TEMPLATES_DIR.rglob("*.html"):
         source = template.read_text(encoding="utf-8")
-        assert "<script" not in source, template.name
+        # Only external scripts from our own /static, with nothing inside
+        scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", source, re.S)
+        assert source.count("<script") == len(scripts), template.name
+        assert all(body == "" for body in scripts), template.name
+        for tag in re.findall(r"<script\b[^>]*>", source):
+            assert re.search(r'\ssrc="/static/', tag), (template.name, tag)
+        # HTMX attributes that run code: hx-on, hx-vals/hx-headers with js:
+        assert "hx-on" not in source, template.name
+        assert "js:" not in source, template.name
+        assert "javascript:" not in source.lower(), template.name
         assert "style=" not in source, template.name
         assert "<style" not in source, template.name
         assert not re.search(r"\bon[a-z]+=", source), template.name

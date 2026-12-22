@@ -54,6 +54,45 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_status_error": "Stopped after errors",
         "web_error_title": "Error {status}",
         "web_back_home": "Back to the start page",
+        "web_col_actions": "Actions",
+        "web_new_monitor": "New monitor",
+        "web_new_monitor_title": "New monitor",
+        "web_edit_monitor_title": "Edit monitor",
+        "web_edit": "Edit",
+        "web_pause": "Pause",
+        "web_resume": "Resume",
+        "web_delete": "Delete",
+        "web_field_name": "Name",
+        "web_field_url": "Page URL",
+        "web_field_css_selector": "CSS selector (optional)",
+        "web_field_css_selector_hint": (
+            "Watch only part of the page, for example h1 or #price. "
+            "Leave empty to watch the whole page."
+        ),
+        "web_field_interval": "Check interval, minutes",
+        "web_field_interval_hint": "From 5 minutes to 7 days (10080 minutes).",
+        "web_field_ignore_patterns": "Ignore patterns (optional)",
+        "web_field_ignore_patterns_hint": (
+            "One regular expression per line, up to 20. Lines that match are "
+            "left out when pages are compared."
+        ),
+        "web_create_button": "Create monitor",
+        "web_save": "Save",
+        "web_cancel": "Cancel",
+        "web_form_has_errors": "Please correct the highlighted fields.",
+        "web_form_error_name": "Enter a name of up to 255 characters.",
+        "web_form_error_url": "Enter a URL of up to 2048 characters.",
+        "web_form_error_css_selector": "The CSS selector can be up to 500 characters.",
+        "web_form_error_interval": "Enter a whole number of minutes from 5 to 10080.",
+        "web_form_error_ignore_patterns": (
+            "Up to 20 patterns, each no longer than 200 characters."
+        ),
+        "web_delete_title": "Delete monitor",
+        "web_delete_question": "Delete this monitor?",
+        "web_delete_warning": (
+            "Its history of changes is deleted too. This cannot be undone."
+        ),
+        "web_delete_button": "Delete monitor",
         # Why a check failed (Monitor.last_error)
         "check_error_fetch_failed": "The page could not be reached",
         "check_error_dns_failed": "The site's address could not be found",
@@ -139,6 +178,45 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_status_error": "Зупинено через помилки",
         "web_error_title": "Помилка {status}",
         "web_back_home": "На початкову сторінку",
+        "web_col_actions": "Дії",
+        "web_new_monitor": "Новий монітор",
+        "web_new_monitor_title": "Новий монітор",
+        "web_edit_monitor_title": "Редагування монітора",
+        "web_edit": "Змінити",
+        "web_pause": "Призупинити",
+        "web_resume": "Відновити",
+        "web_delete": "Видалити",
+        "web_field_name": "Назва",
+        "web_field_url": "URL сторінки",
+        "web_field_css_selector": "CSS-селектор (необов'язково)",
+        "web_field_css_selector_hint": (
+            "Стежити лише за частиною сторінки, наприклад h1 або #price. "
+            "Залиште порожнім, щоб стежити за всією сторінкою."
+        ),
+        "web_field_interval": "Інтервал перевірки, хвилин",
+        "web_field_interval_hint": "Від 5 хвилин до 7 днів (10080 хвилин).",
+        "web_field_ignore_patterns": "Шаблони ігнорування (необов'язково)",
+        "web_field_ignore_patterns_hint": (
+            "Один регулярний вираз на рядок, до 20. Рядки, що їм відповідають, "
+            "не враховуються під час порівняння."
+        ),
+        "web_create_button": "Створити монітор",
+        "web_save": "Зберегти",
+        "web_cancel": "Скасувати",
+        "web_form_has_errors": "Виправте позначені поля.",
+        "web_form_error_name": "Введіть назву довжиною до 255 символів.",
+        "web_form_error_url": "Введіть URL довжиною до 2048 символів.",
+        "web_form_error_css_selector": "CSS-селектор може мати до 500 символів.",
+        "web_form_error_interval": "Введіть ціле число хвилин від 5 до 10080.",
+        "web_form_error_ignore_patterns": (
+            "До 20 шаблонів, кожен не довший за 200 символів."
+        ),
+        "web_delete_title": "Видалення монітора",
+        "web_delete_question": "Видалити цей монітор?",
+        "web_delete_warning": (
+            "Історію його змін теж буде видалено. Цю дію не можна скасувати."
+        ),
+        "web_delete_button": "Видалити монітор",
         # Причина збою перевірки (Monitor.last_error)
         "check_error_fetch_failed": "Не вдалося відкрити сторінку",
         "check_error_dns_failed": "Не вдалося знайти адресу сайту",

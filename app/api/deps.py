@@ -35,7 +35,21 @@ async def get_current_user(
         ) from None
 
 
-def _check_limit(name: str, key: str) -> None:
+def require_limit_settings(name: str) -> None:
+    """A typo in a limit's name fails at import, not on the first request."""
+    for field in (f"rate_limit_{name}_attempts", f"rate_limit_{name}_window_seconds"):
+        if field not in Settings.model_fields:
+            raise ValueError(f"Unknown rate limit setting: {field}")
+
+
+def check_limit(name: str, key: str) -> None:
+    """Count one attempt under name:key; raise 429 once the limit is used up.
+
+    The web pages call this too, with the same keys, so the API and the pages
+    share one counter per user or IP.
+    """
+    if not settings.rate_limit_enabled:
+        return
     retry_after = limiter.hit(
         f"{name}:{key}",
         getattr(settings, f"rate_limit_{name}_attempts"),
@@ -59,21 +73,16 @@ def rate_limit(name: str, by: Literal["ip", "user"]) -> Callable[..., Awaitable[
     ignored: any client can set it. by="user" runs after authentication, so an
     anonymous request gets 401, not 429.
     """
-    # A typo in the name fails at import, not on the first request
-    for field in (f"rate_limit_{name}_attempts", f"rate_limit_{name}_window_seconds"):
-        if field not in Settings.model_fields:
-            raise ValueError(f"Unknown rate limit setting: {field}")
+    require_limit_settings(name)
     if by == "ip":
 
         async def by_ip(request: Request) -> None:
-            if settings.rate_limit_enabled:
-                host = request.client.host if request.client else "unknown"
-                _check_limit(name, host)
+            host = request.client.host if request.client else "unknown"
+            check_limit(name, host)
 
         return by_ip
 
     async def by_user(user: User = Depends(get_current_user)) -> None:
-        if settings.rate_limit_enabled:
-            _check_limit(name, str(user.id))
+        check_limit(name, str(user.id))
 
     return by_user

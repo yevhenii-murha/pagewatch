@@ -1,4 +1,11 @@
+import uuid
+
+import pytest
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
 from app.core.config import settings
+from app.models.monitor import Monitor
 from tests.integration.test_auth import EMAIL, PASSWORD
 
 URL = "http://8.8.8.8/page"
@@ -146,6 +153,67 @@ async def test_create_accepts_valid_regex(client):
     )
     assert resp.status_code == 201
     assert resp.json()["ignore_patterns"] == [r"^updated:"]
+
+
+async def _failing_monitor(client, engine, headers, **fields) -> str:
+    """A monitor with two recorded failures, plus any other column values."""
+    created = await client.post(
+        "/api/v1/monitors",
+        json=payload(css_selector="h1", ignore_patterns=["^x"]),
+        headers=headers,
+    )
+    monitor_id = created.json()["id"]
+    async with async_sessionmaker(engine)() as s:
+        await s.execute(
+            update(Monitor)
+            .where(Monitor.id == uuid.UUID(monitor_id))
+            .values(consecutive_failures=2, last_error="fetch_failed", **fields)
+        )
+        await s.commit()
+    return monitor_id
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"url": "http://8.8.4.4/other"},
+        {"css_selector": "h2"},
+        {"css_selector": None},
+        {"ignore_patterns": []},
+        {"status": "active"},
+    ],
+)
+async def test_update_resets_failures(client, engine, change):
+    headers = await auth_headers(client)
+    # Stopped after errors, so that "status": "active" is a real resume
+    monitor_id = await _failing_monitor(client, engine, headers, status="error")
+    resp = await client.patch(
+        f"/api/v1/monitors/{monitor_id}", json=change, headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["consecutive_failures"] == 0
+    assert resp.json()["last_error"] is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": "Renamed"},
+        {"interval_minutes": 30},
+        {"status": "paused"},
+        # The same values as before are not a change
+        {"url": URL, "css_selector": "h1", "ignore_patterns": ["^x"]},
+    ],
+)
+async def test_update_keeps_failures(client, engine, change):
+    headers = await auth_headers(client)
+    monitor_id = await _failing_monitor(client, engine, headers)
+    resp = await client.patch(
+        f"/api/v1/monitors/{monitor_id}", json=change, headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["consecutive_failures"] == 2
+    assert resp.json()["last_error"] == "fetch_failed"
 
 
 async def test_update_rejects_invalid_regex(client):

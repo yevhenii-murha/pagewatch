@@ -2,7 +2,10 @@
 {% block title %}{{ t("web_monitors_title") }}{% endblock %}
 {% block content %}
 <section class="card">
-  <h1>{{ t("web_monitors_title") }}</h1>
+  <div class="card-header">
+    <h1>{{ t("web_monitors_title") }}</h1>
+    <a class="button" href="/monitors/new">{{ t("web_new_monitor") }}</a>
+  </div>
   {% if rows %}
   <div class="table-wrap">
     <table>
@@ -14,18 +17,12 @@
           <th scope="col">{{ t("web_col_interval") }}</th>
           <th scope="col">{{ t("web_col_last_checked") }}</th>
           <th scope="col">{{ t("web_col_last_error") }}</th>
+          <th scope="col">{{ t("web_col_actions") }}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
-        <tr>
-          <td>{{ row.name }}</td>
-          <td class="url">{{ row.url }}</td>
-          <td><span class="status status-{{ row.status_key }}">{{ t(row.status_key) }}</span></td>
-          <td>{{ t("web_interval_minutes", minutes=row.interval_minutes) }}</td>
-          <td>{{ row.last_checked_at or t("web_never_checked") }}</td>
-          <td>{% if row.error_key %}<span class="error-text">{{ t(row.error_key) }}</span>{% endif %}</td>
-        </tr>
+        {% include "_monitor_row.html" %}
         {% endfor %}
       </tbody>
     </table>

@@ -17,7 +17,15 @@ from app.core.errors import STATUS_CODES, AppError, ErrorCode
 from app.core.logging import setup_logging
 from app.db.session import get_session
 from app.web import router as web
-from app.web.errors import WebRedirect, error_page, is_api_request, web_redirect_handler
+from app.web.errors import (
+    HTMX_REFRESH_STATUSES,
+    WebRedirect,
+    error_page,
+    htmx_refresh,
+    is_api_request,
+    is_htmx,
+    web_redirect_handler,
+)
 
 
 @asynccontextmanager
@@ -42,6 +50,12 @@ async def http_exception_handler(
         code = STATUS_CODES.get(exc.status_code, ErrorCode.HTTP_ERROR)
     if not is_body_allowed_for_status_code(exc.status_code):
         return Response(status_code=exc.status_code, headers=exc.headers)
+    if (
+        not is_api_request(request)
+        and is_htmx(request)
+        and exc.status_code in HTMX_REFRESH_STATUSES
+    ):
+        return htmx_refresh(exc.status_code)
     if not is_api_request(request):
         # A browser page: an HTML error page, keeping headers such as Retry-After
         return error_page(request, exc.status_code, code, exc.headers)

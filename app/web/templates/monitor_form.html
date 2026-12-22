@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% if monitor_id %}
+  {% set title = t("web_edit_monitor_title") %}
+  {% set action = "/monitors/" ~ monitor_id ~ "/edit" %}
+{% else %}
+  {% set title = t("web_new_monitor_title") %}
+  {% set action = "/monitors/new" %}
+{% endif %}
+
+{% macro field_error(name) -%}
+  {% if name in errors %}<p class="field-error" id="{{ name }}-error">{{ t(errors[name]) }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro invalid(name) -%}
+  {% if name in errors %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+{%- endmacro %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>{{ title }}</h1>
+  {% if errors %}
+  <p class="alert" role="alert">{{ t(errors["form"]) if "form" in errors else t("web_form_has_errors") }}</p>
+  {% endif %}
+  <form method="post" action="{{ action }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <label for="name">{{ t("web_field_name") }}</label>
+    <input id="name" name="name" type="text" value="{{ form.name }}" maxlength="255" required{{ invalid("name") }}>
+    {{ field_error("name") }}
+
+    <label for="url">{{ t("web_field_url") }}</label>
+    <input id="url" name="url" type="url" value="{{ form.url }}" maxlength="2048" placeholder="https://example.com/" required{{ invalid("url") }}>
+    {{ field_error("url") }}
+
+    <label for="css_selector">{{ t("web_field_css_selector") }}</label>
+    <input id="css_selector" name="css_selector" type="text" value="{{ form.css_selector }}" maxlength="500"{{ invalid("css_selector") }}>
+    <p class="hint">{{ t("web_field_css_selector_hint") }}</p>
+    {{ field_error("css_selector") }}
+
+    <label for="interval_minutes">{{ t("web_field_interval") }}</label>
+    <input id="interval_minutes" name="interval_minutes" type="number" value="{{ form.interval_minutes }}" min="5" max="10080" step="1" required{{ invalid("interval_minutes") }}>
+    <p class="hint">{{ t("web_field_interval_hint") }}</p>
+    {{ field_error("interval_minutes") }}
+
+    <label for="ignore_patterns">{{ t("web_field_ignore_patterns") }}</label>
+    <textarea id="ignore_patterns" name="ignore_patterns" rows="4"{{ invalid("ignore_patterns") }}>{{ form.ignore_patterns }}</textarea>
+    <p class="hint">{{ t("web_field_ignore_patterns_hint") }}</p>
+    {{ field_error("ignore_patterns") }}
+
+    <div class="form-actions">
+      <button type="submit">{{ t("web_save") if monitor_id else t("web_create_button") }}</button>
+      <a href="/monitors">{{ t("web_cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
