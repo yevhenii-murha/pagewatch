@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import uuid
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.models.monitor import Monitor
 from app.models.user import User
 from app.services import monitor_service
+from app.web import templating
 from tests.integration.test_monitors import auth_headers, payload
 from tests.integration.test_web import EMAIL, csrf, signed_in
 
@@ -744,7 +746,9 @@ async def test_delete_monitor(client, db):
 
 async def test_base_page_loads_local_htmx_with_safe_config(client):
     resp = await client.get("/login")
-    assert '<script src="/static/vendor/htmx.min.js" defer></script>' in resp.text
+    assert re.search(
+        r'<script src="/static/vendor/htmx\.min\.js\?v=\w+" defer></script>', resp.text
+    )
     assert "unpkg" not in resp.text and "cdn" not in resp.text.lower()
     meta = re.search(r"<meta name=\"htmx-config\" content='([^']*)'>", resp.text)
     assert json.loads(meta.group(1)) == {
@@ -760,6 +764,31 @@ async def test_base_page_loads_local_htmx_with_safe_config(client):
             {"code": "[45]..", "swap": False, "error": True},
         ],
     }
+
+
+async def test_static_addresses_have_the_version_of_the_content(client):
+    page = (await client.get("/login")).text
+    urls = re.findall(r'"(/static/[^"]*)"', page)
+    assert [url.split("?")[0] for url in urls] == [
+        "/static/app.css",
+        "/static/vendor/htmx.min.js",
+    ]
+    for url in urls:
+        resp = await client.get(url)
+        assert resp.status_code == 200
+        digest = hashlib.sha256(resp.content).hexdigest()
+        assert url.split("?")[1] == f"v={digest[:12]}"
+
+
+def test_static_version_follows_the_content(tmp_path, monkeypatch):
+    monkeypatch.setattr(templating, "STATIC_DIR", tmp_path)
+    file = tmp_path / "app.css"
+    file.write_text("a {}")
+    first = templating.static_url("app.css")
+    assert templating.static_url("app.css") == first
+    # Without restarting the app
+    file.write_text("a { color: red }")
+    assert templating.static_url("app.css") != first
 
 
 async def test_htmx_is_served_locally_under_csp(client):

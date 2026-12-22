@@ -1,6 +1,5 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -26,6 +25,7 @@ from app.web.errors import (
     is_htmx,
     web_redirect_handler,
 )
+from app.web.templating import STATIC_DIR
 
 
 @asynccontextmanager
@@ -120,7 +120,7 @@ async def web_security_headers(
 
 app.mount(
     "/static",
-    StaticFiles(directory=Path(__file__).parent / "web" / "static"),
+    StaticFiles(directory=STATIC_DIR),
     name="static",
 )
 app.include_router(web.router)

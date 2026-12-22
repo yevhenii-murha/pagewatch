@@ -13,6 +13,10 @@
 
 <form method="post" action="{{ action }}" class="fields" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# Enter in a field presses the first submit button of the form. Without this
+     one it would be "check selector". Invisible, so neither the keyboard nor
+     a screen reader reaches it. #}
+  <button type="submit" class="enter-submit">{{ submit_text }}</button>
   {% if errors %}
   {{ alert(t(errors["form"]) if "form" in errors else t("web_form_has_errors")) }}
   {% endif %}
@@ -31,6 +35,19 @@
     <input id="css_selector" name="css_selector" type="text" value="{{ form.css_selector }}" maxlength="500" class="code"{{ described("css_selector") }}>
     {{ error("css_selector") }}
     <p class="hint" id="css_selector-hint">{{ t("web_field_css_selector_hint") }}</p>
+    {# Without JavaScript the form goes to formaction, and the whole page comes
+       back; with HTMX only #selector-check is replaced. #}
+    <div class="check">
+      <button type="submit" class="btn small" id="check-selector" formaction="{{ check_action }}#selector-check"
+              hx-post="{{ check_action }}" hx-target="#selector-check" hx-swap="innerHTML"
+              hx-indicator="#check-progress" hx-disabled-elt="this" hx-sync="this:drop"
+              aria-describedby="check-selector-hint">{{ t("web_check_button") }}</button>
+      <p class="hint" id="check-selector-hint">{{ t("web_check_hint") }}</p>
+    </div>
+    <p class="progress" id="check-progress" role="status">{{ t("web_check_progress") }}</p>
+    <div class="check-result" id="selector-check" aria-live="polite">
+      {% if check %}{% include "_selector_check.html" %}{% endif %}
+    </div>
   </div>
   <div class="field">
     <label for="interval_minutes">{{ t("web_field_interval") }}</label>
@@ -46,18 +63,6 @@
   </div>
   <div class="form-actions">
     <button type="submit" class="btn primary">{{ submit_text }}</button>
-    {# After the main button, because Enter in a field presses the first one.
-       Without JavaScript the form goes to formaction, and the whole page comes
-       back; with HTMX only #selector-check is replaced. #}
-    <button type="submit" class="btn" id="check-selector" formaction="{{ check_action }}#selector-check"
-            hx-post="{{ check_action }}" hx-target="#selector-check" hx-swap="innerHTML"
-            hx-indicator="#check-progress" hx-disabled-elt="this" hx-sync="this:drop"
-            aria-describedby="check-selector-hint">{{ t("web_check_button") }}</button>
     <a class="btn" href="/monitors">{{ t("web_cancel") }}</a>
-  </div>
-  <p class="hint" id="check-selector-hint">{{ t("web_check_hint") }}</p>
-  <p class="progress" id="check-progress" role="status">{{ t("web_check_progress") }}</p>
-  <div class="check-result" id="selector-check" aria-live="polite">
-    {% if check %}{% include "_selector_check.html" %}{% endif %}
   </div>
 </form>

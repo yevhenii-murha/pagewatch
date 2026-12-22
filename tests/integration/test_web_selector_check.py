@@ -441,9 +441,42 @@ async def test_button_in_both_forms(client, path):
     assert 'hx-target="#selector-check"' in button
     assert 'hx-disabled-elt="this"' in button
     assert 'id="selector-check"' in page and 'id="check-progress"' in page
-    # Enter in a field presses the first submit button of the form
-    submits = re.findall(r'<button type="submit"[^>]*>', page.split("<main>")[1])
-    assert "primary" in submits[0]
+    assert 'class="btn small"' in button
+
+
+@pytest.mark.parametrize("path", ["/monitors/new", "/monitors/{id}/edit"])
+async def test_order_of_buttons_and_enter(client, path):
+    await signed_in(client)
+    path = path.format(id=await create(client))
+    main = (await client.get(path)).text.split("<main>")[1]
+    enter, check, save = re.findall(r"<button\b[^>]*>", main)
+    # Enter in a field presses the first submit button of the form: it must go
+    # to the form's own action, like the visible button at the end
+    assert enter == '<button type="submit" class="enter-submit">'
+    assert 'id="check-selector"' in check
+    assert save == '<button type="submit" class="btn primary">'
+    assert f'<form method="post" action="{path}"' in main
+
+    # The check stands under the selector's hint, before the next field
+    order = [
+        'id="css_selector-hint"',
+        'id="check-selector"',
+        'id="check-selector-hint"',
+        'id="check-progress"',
+        'id="selector-check"',
+        'id="interval_minutes"',
+        'class="form-actions"',
+    ]
+    positions = [main.index(part) for part in order]
+    assert positions == sorted(positions)
+
+
+async def test_enter_button_is_out_of_reach_but_rendered(client):
+    css = (await client.get("/static/app.css")).text
+    rule = re.search(r"\.enter-submit \{([^}]*)\}", css)[1]
+    # visibility: hidden takes it from the keyboard and screen readers
+    assert "visibility: hidden" in rule and "position: absolute" in rule
+    assert "display" not in rule
 
 
 async def test_texts_in_ukrainian(client, db, site):

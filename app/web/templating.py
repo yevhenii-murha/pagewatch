@@ -1,3 +1,5 @@
+import hashlib
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,7 @@ from app.models.user import User
 from app.web.csrf import ensure_csrf_cookie, get_csrf_token
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+STATIC_DIR = Path(__file__).parent / "static"
 
 # Our own environment, so that autoescaping is explicit rather than a default
 templates = Jinja2Templates(
@@ -20,6 +23,26 @@ templates = Jinja2Templates(
         undefined=jinja2.StrictUndefined,
     )
 )
+
+
+@lru_cache(maxsize=32)
+def _file_version(path: Path, mtime_ns: int, size: int) -> str:
+    # mtime and size are only the cache key: an edited file is hashed again
+    # without restarting the app
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def static_url(name: str) -> str:
+    """The address of a file in static/, which changes together with its content.
+
+    The browser then never uses an old copy from its cache.
+    """
+    path = STATIC_DIR / name
+    stat = path.stat()
+    return f"/static/{name}?v={_file_version(path, stat.st_mtime_ns, stat.st_size)}"
+
+
+templates.env.globals["static_url"] = static_url
 
 
 def page_language(request: Request, user: User | None) -> str:

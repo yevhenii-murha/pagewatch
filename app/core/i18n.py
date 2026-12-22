@@ -106,10 +106,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Up to 20 patterns, each no longer than 200 characters."
         ),
         "web_check_button": "Check selector",
-        "web_check_hint": (
-            "Opens the page now and shows the text that will be watched. Ignore "
-            "patterns are not applied here, and nothing is saved."
-        ),
+        "web_check_hint": "Shows the text that will be watched. Saves nothing.",
         "web_check_progress": "Checking the page…",
         "web_check_matches": "Elements found: {count}",
         "web_check_whole_page": "No selector: the whole page is watched",
@@ -331,8 +328,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "web_check_button": "Перевірити селектор",
         "web_check_hint": (
-            "Відкриває сторінку зараз і показує текст, який буде відстежуватися. "
-            "Шаблони ігнорування тут не застосовуються, і нічого не зберігається."
+            "Показує текст, який буде відстежуватися. Нічого не зберігає."
         ),
         "web_check_progress": "Перевіряємо сторінку…",
         "web_check_matches": "Знайдено елементів: {count}",

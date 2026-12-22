@@ -719,19 +719,39 @@ textarea:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+/* The button that Enter presses. Not display: none, because Safari may skip
+   a button that is not rendered. */
+.enter-submit {
+  position: absolute;
+  visibility: hidden;
+}
+
 /* The "check selector" button: HTMX marks the message while its request runs */
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4) var(--s-12);
+  margin-top: var(--s-8);
+}
+
+.check .hint {
+  margin-top: 0;
+}
 
 .progress {
   display: none;
-  margin-top: var(--s-16);
+  margin-top: var(--s-12);
 }
 
 .progress.htmx-request {
   display: block;
 }
 
-.check-result {
-  margin-top: var(--s-16);
+/* On the content, so that an empty result takes no space */
+.check-result > * {
+  margin: var(--s-12) 0 0;
 }
 
 .excerpt {
