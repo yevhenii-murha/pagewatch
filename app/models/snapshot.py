@@ -19,6 +19,9 @@ class Snapshot(Base):
     )
     content_hash: Mapped[str] = mapped_column(String(64))
     content_text: Mapped[str] = mapped_column(Text)
+    # check_service.target_hash of the settings this snapshot was taken with;
+    # None for snapshots stored before the column existed
+    target_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     http_status: Mapped[int | None] = mapped_column(Integer, default=None)
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

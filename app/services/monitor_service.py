@@ -79,7 +79,14 @@ class MonitorService:
             _check_patterns(changes["ignore_patterns"])
         reset_failures = False
         for field, value in changes.items():
-            if value is None and field in {"name", "interval_minutes", "status"}:
+            # These columns have no "empty" value: null means "leave as is".
+            # css_selector is not here, because null there removes the selector
+            if value is None and field in {
+                "name",
+                "interval_minutes",
+                "status",
+                "ignore_patterns",
+            }:
                 continue
             if field in CHECK_TARGET_FIELDS and getattr(monitor, field) != value:
                 # The old failures were about a different page or selector

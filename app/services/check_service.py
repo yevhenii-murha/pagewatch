@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -32,6 +34,22 @@ class CheckResult(StrEnum):
     FAILED = "failed"
 
 
+def target_hash(
+    url: str, css_selector: str | None, ignore_patterns: list[str] | None
+) -> str:
+    """Fingerprint of what a check fetches and compares.
+
+    A JSON array keeps the parts apart, so different values never serialize
+    to the same text. None patterns mean the same as [] (see compute_diff).
+    """
+    payload = json.dumps(
+        [url, css_selector, list(ignore_patterns or [])],
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
 def _mark_success(monitor: Monitor, now: datetime) -> None:
     monitor.consecutive_failures = 0
     monitor.last_error = None
@@ -57,10 +75,16 @@ async def check_monitor(
 ) -> CheckResult:
     now = datetime.now(UTC)
     snapshots = SnapshotRepository(session)
+    # Read the settings once: the snapshot must be labelled with the values this
+    # check really used, even if the user edits the monitor while it runs
+    url = monitor.url
+    css_selector = monitor.css_selector
+    ignore_patterns = list(monitor.ignore_patterns or [])
+    target = target_hash(url, css_selector, ignore_patterns)
 
     try:
-        page = await fetch(monitor.url, client)
-        text = extract_text(page.text, monitor.css_selector)
+        page = await fetch(url, client)
+        text = extract_text(page.text, css_selector)
     except FetchError as e:
         return await _register_failure(session, monitor, now, e.code)
     except SelectorNotFoundError:
@@ -77,16 +101,26 @@ async def check_monitor(
 
     if latest is None:
         result = CheckResult.BASELINE
+    elif latest.target_hash is not None and latest.target_hash != target:
+        # The url, selector or patterns changed since the last snapshot: comparing
+        # with it would report a change the page never had. Start a new baseline.
+        # A NULL (snapshot older than the column) counts as a match.
+        result = CheckResult.BASELINE
     elif latest.content_hash == new_hash:
         result = CheckResult.UNCHANGED
     else:
         try:
-            diff = compute_diff(latest.content_text, text, monitor.ignore_patterns)
+            diff = compute_diff(latest.content_text, text, ignore_patterns)
         except InvalidPatternError:
             return await _register_failure(
                 session, monitor, now, CheckErrorCode.INVALID_PATTERN
             )
         result = CheckResult.CHANGED if diff else CheckResult.UNCHANGED
+
+    if result == CheckResult.UNCHANGED and latest.target_hash is None:
+        # An old snapshot still matches the current settings: record that, so the
+        # next settings change is noticed. Committed below with the monitor state
+        latest.target_hash = target
 
     change_id = None
     if result in (CheckResult.BASELINE, CheckResult.CHANGED):
@@ -95,6 +129,7 @@ async def check_monitor(
                 monitor_id=monitor.id,
                 content_hash=new_hash,
                 content_text=text,
+                target_hash=target,
                 http_status=page.status_code,
             )
         )

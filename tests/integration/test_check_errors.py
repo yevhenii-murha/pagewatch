@@ -121,11 +121,22 @@ async def test_invalid_selector(maker, session, monitor):
 
 
 async def test_invalid_pattern(maker, session, monitor):
-    await check(session, monitor, respond(200, text=PAGE))  # baseline
     # Patterns are validated on save, so only old or hand-edited rows get here
     monitor.ignore_patterns = ["("]
+    await check(session, monitor, respond(200, text=PAGE))  # baseline, no diff yet
     changed = PAGE.replace("100", "200")
     assert await check(session, monitor, respond(200, text=changed)) == "failed"
+    assert (await stored(maker, monitor.id)).last_error == "invalid_pattern"
+
+
+async def test_invalid_pattern_after_baseline(maker, session, monitor):
+    await check(session, monitor, respond(200, text=PAGE))
+    monitor.ignore_patterns = ["("]
+    changed = PAGE.replace("100", "200")
+    # New patterns start a new baseline, which compares nothing
+    assert await check(session, monitor, respond(200, text=changed)) == "baseline"
+    again = PAGE.replace("100", "300")
+    assert await check(session, monitor, respond(200, text=again)) == "failed"
     assert (await stored(maker, monitor.id)).last_error == "invalid_pattern"
 
 

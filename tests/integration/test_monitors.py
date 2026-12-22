@@ -216,6 +216,25 @@ async def test_update_keeps_failures(client, engine, change):
     assert resp.json()["last_error"] == "fetch_failed"
 
 
+async def test_update_ignores_null_patterns(client):
+    headers = await auth_headers(client)
+    created = await client.post(
+        "/api/v1/monitors", json=payload(ignore_patterns=["^x"]), headers=headers
+    )
+    monitor_id = created.json()["id"]
+    resp = await client.patch(
+        f"/api/v1/monitors/{monitor_id}",
+        json={"ignore_patterns": None},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["ignore_patterns"] == ["^x"]
+    # A stored JSON null used to break the list
+    resp = await client.get("/api/v1/monitors", headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()[0]["ignore_patterns"] == ["^x"]
+
+
 async def test_update_rejects_invalid_regex(client):
     headers = await auth_headers(client)
     created = await client.post("/api/v1/monitors", json=payload(), headers=headers)
