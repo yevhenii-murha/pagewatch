@@ -1,20 +1,25 @@
 {% extends "base.html" %}
+{% from "_ui.html" import alert %}
 {% block title %}{{ t("web_register_title") }}{% endblock %}
 {% block content %}
-<section class="card narrow">
+<div class="login">
   <h1>{{ t("web_register_title") }}</h1>
   {% for key in errors %}
-  <p class="alert" role="alert">{{ t(key) }}</p>
+  {{ alert(t(key)) }}
   {% endfor %}
-  <form method="post" action="/register" class="form">
+  <form method="post" action="/register" class="box box-body">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="email">{{ t("web_email") }}</label>
-    <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus>
-    <label for="password">{{ t("web_password") }}</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
-    <p class="hint">{{ t("web_password_hint") }}</p>
-    <button type="submit">{{ t("web_register_button") }}</button>
+    <div class="field">
+      <label for="email">{{ t("web_email") }}</label>
+      <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">{{ t("web_password") }}</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="password-hint">
+      <p class="hint" id="password-hint">{{ t("web_password_hint") }}</p>
+    </div>
+    <button type="submit" class="btn primary">{{ t("web_register_button") }}</button>
   </form>
-  <p class="muted">{{ t("web_have_account") }} <a href="/login">{{ t("web_login_button") }}</a></p>
-</section>
+  <p class="login-foot">{{ t("web_have_account") }} <a href="/login">{{ t("web_login_button") }}</a></p>
+</div>
 {% endblock %}

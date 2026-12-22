@@ -1,15 +1,17 @@
-{% extends "base.html" %}
+{% extends "monitor_base.html" %}
 {% block title %}{{ t("web_delete_title") }}{% endblock %}
 {% block content %}
-<section class="card narrow">
+<div class="narrow">
   <h1>{{ t("web_delete_title") }}</h1>
-  <p>{{ t("web_delete_question") }}</p>
-  <p><strong>{{ row.name }}</strong><br><span class="url muted">{{ row.url }}</span></p>
-  <p class="muted">{{ t("web_delete_warning") }}</p>
-  <form method="post" action="/monitors/{{ row.id }}/delete" class="form-actions">
+  <form method="post" action="/monitors/{{ monitor.id }}/delete" class="box box-body">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="danger">{{ t("web_delete_button") }}</button>
-    <a href="/monitors">{{ t("web_cancel") }}</a>
+    <p>{{ t("web_delete_question") }}</p>
+    <p class="wrap"><strong>{{ monitor.name }}</strong><br><span class="muted">{{ monitor.url }}</span></p>
+    <p class="muted">{{ t("web_delete_warning") }}</p>
+    <div class="form-actions">
+      <button type="submit" class="btn danger-solid">{{ t("web_delete_button") }}</button>
+      <a class="btn" href="/monitors">{{ t("web_cancel") }}</a>
+    </div>
   </form>
-</section>
+</div>
 {% endblock %}

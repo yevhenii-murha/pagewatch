@@ -1,27 +1,42 @@
-{% extends "base.html" %}
+{% extends "monitor_base.html" %}
+{% set changes_tab = "true" %}
 {% block title %}{{ t("web_change_title") }}: {{ monitor.name }}{% endblock %}
 {% block content %}
-<section class="card">
-  <p><a href="/monitors/{{ monitor.id }}/changes">{{ t("web_back_to_changes") }}</a></p>
-  <h1 class="wrap">{{ t("web_change_title") }}: {{ monitor.name }}</h1>
-  {% include "_monitor_link.html" %}
-  <p class="muted">{{ detected_at }}</p>
-  <h2>{{ t("web_col_summary") }}</h2>
-  <p class="wrap">{% include "_change_summary.html" %}</p>
-  <h2>{{ t("web_diff_title") }}</h2>
-  <p class="hint">{{ t("web_diff_legend") }}</p>
-  {# Spaces are significant inside .diff-text, so nothing is added around it #}
-  <div class="diff">
-    {% for line in lines %}
-    {% if line.kind == "hunk" %}
-    {% if not loop.first %}<div class="diff-line diff-hunk">⋯</div>{% endif %}
-    {% else %}
-    <div class="diff-line diff-{{ line.kind }}"><span class="diff-mark">{{ {"removed": "−", "added": "+"}.get(line.kind, "") }}</span><span class="diff-text">{{ line.text }}</span></div>
+<div class="layout">
+  <div>
+    <p class="back"><a href="/monitors/{{ monitor.id }}/changes">{{ t("web_back_to_changes") }}</a></p>
+    <h1>{{ t("web_change_heading", time=detected_at) }}</h1>
+    <p class="summary wrap">{% include "_change_summary.html" %}</p>
+    <section class="box" aria-labelledby="diff">
+      <div class="box-head">
+        <h2 id="diff">{{ t("web_diff_title") }}</h2>
+        <p class="legend">
+          {% if truncated %}
+          {# Totals would be wrong here: only the shown lines could be counted #}
+          <span class="legend-removed">− {{ t("web_diff_removed") }}</span>
+          <span class="legend-added">+ {{ t("web_diff_added") }}</span>
+          {% else %}
+          <span class="legend-removed">− {{ t("web_diff_removed_count", count=lines | selectattr("kind", "equalto", "removed") | list | length) }}</span>
+          <span class="legend-added">+ {{ t("web_diff_added_count", count=lines | selectattr("kind", "equalto", "added") | list | length) }}</span>
+          {% endif %}
+        </p>
+      </div>
+      {# Spaces are significant inside .diff-text, so nothing is added around it #}
+      <div class="diff">
+        {% for line in lines %}
+        {% if line.kind == "hunk" %}
+        <div class="diff-line diff-hunk"><span class="diff-mark">⋯</span><span class="diff-text">{{ t("web_diff_skipped") }}</span></div>
+        {% else %}
+        {% set mark, tag = {"removed": ("−", "del"), "added": ("+", "ins")}.get(line.kind, ("", "span")) %}
+        <div class="diff-line diff-{{ line.kind }}"><span class="diff-mark">{{ mark }}</span><{{ tag }} class="diff-text">{{ line.text }}</{{ tag }}></div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+    {% if truncated %}
+    <p class="notice">{{ t("web_diff_truncated", count=lines | length) }}</p>
     {% endif %}
-    {% endfor %}
   </div>
-  {% if truncated %}
-  <p class="notice">{{ t("web_diff_truncated", count=lines | length) }}</p>
-  {% endif %}
-</section>
+  {% include "_monitor_about.html" %}
+</div>
 {% endblock %}

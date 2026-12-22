@@ -1,14 +1,17 @@
 {% extends "base.html" %}
+{% set settings_tab = "true" %}
 {% block title %}{{ t("web_unlink_title") }}{% endblock %}
 {% block content %}
-<section class="card narrow">
+<div class="narrow">
   <h1>{{ t("web_unlink_title") }}</h1>
-  <p>{{ t("web_unlink_question") }}</p>
-  <p class="muted">{{ t("web_unlink_warning") }}</p>
-  <form method="post" action="/settings/telegram/unlink" class="form-actions">
+  <form method="post" action="/settings/telegram/unlink" class="box box-body">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="danger">{{ t("web_telegram_unlink") }}</button>
-    <a href="/settings">{{ t("web_cancel") }}</a>
+    <p>{{ t("web_unlink_question") }}</p>
+    <p class="muted">{{ t("web_unlink_warning") }}</p>
+    <div class="form-actions">
+      <button type="submit" class="btn danger-solid">{{ t("web_telegram_unlink") }}</button>
+      <a class="btn" href="/settings">{{ t("web_cancel") }}</a>
+    </div>
   </form>
-</section>
+</div>
 {% endblock %}

@@ -1,20 +1,25 @@
 {% extends "base.html" %}
+{% from "_ui.html" import alert %}
 {% block title %}{{ t("web_login_title") }}{% endblock %}
 {% block content %}
-<section class="card narrow">
+<div class="login">
   <h1>{{ t("web_login_title") }}</h1>
   {% if error_key is defined %}
-  <p class="alert" role="alert">{{ t(error_key) }}</p>
+  {{ alert(t(error_key)) }}
   {% endif %}
-  <form method="post" action="/login" class="form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <form method="post" action="/login" class="box box-body">
     <input type="hidden" name="next" value="{{ next }}">
-    <label for="email">{{ t("web_email") }}</label>
-    <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus>
-    <label for="password">{{ t("web_password") }}</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button type="submit">{{ t("web_login_button") }}</button>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="email">{{ t("web_email") }}</label>
+      <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">{{ t("web_password") }}</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn primary">{{ t("web_login_button") }}</button>
   </form>
-  <p class="muted">{{ t("web_no_account") }} <a href="/register">{{ t("web_register_button") }}</a></p>
-</section>
+  <p class="login-foot">{{ t("web_no_account") }} <a href="/register">{{ t("web_register_button") }}</a></p>
+</div>
 {% endblock %}

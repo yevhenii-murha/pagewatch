@@ -1,0 +1,15 @@
+{# The pages of one monitor: breadcrumbs with its state, and its own tabs #}
+{% extends "base.html" %}
+{% from "_ui.html" import label, tab %}
+{% block navigation %}
+<div class="crumbs">
+  <a href="/monitors">{{ t("web_nav_monitors") }}</a>
+  <span class="crumbs-separator" aria-hidden="true">/</span>
+  <strong>{{ monitor.name }}</strong>
+  {{ label(monitor.status, t(monitor.status_key)) }}
+</div>
+<nav class="tabs" aria-label="{{ t("web_nav_monitor") }}">
+  {{ tab("/monitors/" ~ monitor.id ~ "/changes", "clock", t("web_changes_title"), changes_tab | default(none)) }}
+  {{ tab("/monitors/" ~ monitor.id ~ "/edit", "sliders", t("web_nav_monitor_edit"), edit_tab | default(none)) }}
+</nav>
+{% endblock %}

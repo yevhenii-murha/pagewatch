@@ -1,38 +1,33 @@
-{% extends "base.html" %}
+{% extends "monitor_base.html" %}
+{% set changes_tab = "page" %}
 {% block title %}{{ t("web_changes_title") }}: {{ monitor.name }}{% endblock %}
 {% block content %}
-<section class="card">
-  <p><a href="/monitors">{{ t("web_back_to_monitors") }}</a></p>
-  <h1 class="wrap">{{ t("web_changes_title") }}: {{ monitor.name }}</h1>
-  {% include "_monitor_link.html" %}
-  {% if rows %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{{ t("web_col_detected") }}</th>
-          <th scope="col">{{ t("web_col_summary") }}</th>
-        </tr>
-      </thead>
-      <tbody>
+<div class="layout">
+  <div>
+    <h1>{{ t("web_changes_title") }}</h1>
+    <section class="box" aria-label="{{ t("web_changes_list") }}">
+      {% if rows %}
+      <div class="box-head change"><span>{{ t("web_col_detected") }}</span><span>{{ t("web_col_summary") }}</span></div>
+      <ul>
         {% for change, detected_at in rows %}
-        <tr>
-          <td class="time"><a href="/changes/{{ change.id }}">{{ detected_at }}</a></td>
-          <td class="wrap">{% include "_change_summary.html" %}</td>
-        </tr>
+        <li class="row change">
+          <a class="time" href="/changes/{{ change.id }}">{{ detected_at }}</a>
+          <p class="wrap">{% include "_change_summary.html" %}</p>
+        </li>
         {% endfor %}
-      </tbody>
-    </table>
+      </ul>
+      {% else %}
+      <p class="empty">{{ t("web_no_changes") }}</p>
+      {% endif %}
+    </section>
+    {% if pages > 1 %}
+    <nav class="pagination" aria-label="{{ t("web_pagination") }}">
+      {% if page > 1 %}<a class="btn" href="/monitors/{{ monitor.id }}/changes?page={{ page - 1 }}" rel="prev">{{ t("web_newer") }}</a>{% endif %}
+      <span class="muted">{{ t("web_page_of", page=page, pages=pages) }}</span>
+      {% if page < pages %}<a class="btn" href="/monitors/{{ monitor.id }}/changes?page={{ page + 1 }}" rel="next">{{ t("web_older") }}</a>{% endif %}
+    </nav>
+    {% endif %}
   </div>
-  {% if pages > 1 %}
-  <nav class="pagination" aria-label="{{ t("web_pagination") }}">
-    {% if page > 1 %}<a href="/monitors/{{ monitor.id }}/changes?page={{ page - 1 }}" rel="prev">{{ t("web_newer") }}</a>{% endif %}
-    <span class="muted">{{ t("web_page_of", page=page, pages=pages) }}</span>
-    {% if page < pages %}<a href="/monitors/{{ monitor.id }}/changes?page={{ page + 1 }}" rel="next">{{ t("web_older") }}</a>{% endif %}
-  </nav>
-  {% endif %}
-  {% else %}
-  <p class="muted">{{ t("web_no_changes") }}</p>
-  {% endif %}
-</section>
+  {% include "_monitor_about.html" %}
+</div>
 {% endblock %}

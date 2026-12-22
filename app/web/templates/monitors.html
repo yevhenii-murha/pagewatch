@@ -1,34 +1,21 @@
 {% extends "base.html" %}
+{% set monitors_tab = "page" %}
 {% block title %}{{ t("web_monitors_title") }}{% endblock %}
 {% block content %}
-<section class="card">
-  <div class="card-header">
-    <h1>{{ t("web_monitors_title") }}</h1>
-    <a class="button" href="/monitors/new">{{ t("web_new_monitor") }}</a>
-  </div>
+<div class="title-row">
+  <h1>{{ t("web_monitors_title") }}</h1>
+  <a class="btn primary" href="/monitors/new">{{ t("web_new_monitor") }}</a>
+</div>
+<section class="box" aria-label="{{ t("web_monitors_list") }}">
   {% if rows %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{{ t("web_col_name") }}</th>
-          <th scope="col">{{ t("web_col_url") }}</th>
-          <th scope="col">{{ t("web_col_status") }}</th>
-          <th scope="col">{{ t("web_col_interval") }}</th>
-          <th scope="col">{{ t("web_col_last_checked") }}</th>
-          <th scope="col">{{ t("web_col_last_error") }}</th>
-          <th scope="col">{{ t("web_col_actions") }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-        {% include "_monitor_row.html" %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div class="box-head"><span>{{ t("web_monitors_count", count=rows | length) }}</span></div>
+  <ul>
+    {% for row in rows %}
+    {% include "_monitor_row.html" %}
+    {% endfor %}
+  </ul>
   {% else %}
-  <p class="muted">{{ t("web_no_monitors") }}</p>
+  <p class="empty">{{ t("web_no_monitors") }}</p>
   {% endif %}
 </section>
 {% endblock %}

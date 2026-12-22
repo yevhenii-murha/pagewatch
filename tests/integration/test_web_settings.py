@@ -109,7 +109,12 @@ async def test_action_without_csrf_is_rejected(client, db, path):
 async def test_header_links_to_settings_only_when_signed_in(client):
     assert 'href="/settings"' not in (await client.get("/login")).text
     await signed_in(client)
-    assert '<a href="/settings">Settings</a>' in (await client.get("/monitors")).text
+    page = await client.get("/monitors")
+    assert re.search(r'<a href="/settings">.*</svg>Settings</a>', page.text)
+    # The tab of the page that is open is marked, and only it
+    page = await client.get("/settings")
+    assert '<a href="/settings" aria-current="page">' in page.text
+    assert page.text.count("aria-current") == 1
 
 
 # Language
@@ -169,6 +174,7 @@ async def test_code_from_page_links_account(client, db):
     await signed_in(client)
     page = await client.get("/settings")
     assert "Telegram is not linked." in page.text
+    assert "</svg>Not linked</span>" in page.text
     assert UNLINK_PATH not in page.text
 
     resp = await post(client, CODE_PATH)
@@ -187,6 +193,7 @@ async def test_code_from_page_links_account(client, db):
 
     page = await client.get("/settings")
     assert "Telegram is linked." in page.text
+    assert "</svg>Linked</span>" in page.text
     assert f'href="{UNLINK_PATH}"' in page.text
     assert str(CHAT_ID) not in page.text
 

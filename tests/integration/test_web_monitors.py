@@ -432,6 +432,8 @@ async def test_edit_errors_keep_values(client, db, overrides, status_code, messa
     assert_html(resp, status_code)
     assert message in resp.text
     assert "Edit monitor" in resp.text
+    # The header names the monitor as it is saved, not as it was typed
+    assert "<strong>Example</strong>" in resp.text
     if "name" not in overrides:
         assert 'value="Kept name"' in resp.text
     assert (await load(db, monitor_id)).name == "Example"
@@ -482,8 +484,9 @@ async def test_pause_with_htmx_returns_only_the_row(client, db):
 
     resp = await post(client, f"/monitors/{monitor_id}/pause", headers=HTMX)
     assert_html(resp, 200)
-    assert resp.text.lstrip().startswith(f'<tr id="monitor-{monitor_id}">')
-    assert resp.text.rstrip().endswith("</tr>")
+    assert resp.text.lstrip().startswith(f'<li id="monitor-{monitor_id}"')
+    assert resp.text.rstrip().endswith("</li>")
+    assert resp.text.count("<li") == 1
     assert "<html" not in resp.text
     assert "Paused" in resp.text
     # The row now offers the opposite action, with a valid CSRF token
@@ -506,7 +509,7 @@ async def test_list_rows_use_htmx_forms_that_work_without_js(client):
     page = await client.get("/monitors")
     assert f'action="/monitors/{monitor_id}/pause"' in page.text
     assert f'hx-post="/monitors/{monitor_id}/pause"' in page.text
-    assert 'hx-target="closest tr"' in page.text
+    assert 'hx-target="closest li"' in page.text
     assert f'href="/monitors/{monitor_id}/edit"' in page.text
     assert f'href="/monitors/{monitor_id}/delete"' in page.text
     assert 'href="/monitors/new"' in page.text
@@ -541,6 +544,19 @@ async def test_pause_keeps_failures(client, db):
         await s.commit()
     await post(client, f"/monitors/{monitor_id}/pause")
     assert (await load(db, monitor_id)).consecutive_failures == 1
+
+
+async def test_failed_check_is_explained_in_the_list(client, db):
+    await signed_in(client)
+    await create(client)
+    for status, prefix in (("active", "The last check failed. "), ("error", "")):
+        values = {"status": status, "last_error": "too_large"}
+        async with db() as s:
+            await s.execute(update(Monitor).values(**values))
+            await s.commit()
+        page = await client.get("/monitors")
+        assert f"<span>{prefix}The page is too large</span>" in page.text
+        assert f'class="label label-{status}"' in page.text
 
 
 # HTMX errors

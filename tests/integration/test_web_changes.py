@@ -89,7 +89,8 @@ async def test_owner_sees_history_and_change(client, db):
     assert_html(page, 200)
     assert "Price" in page.text
     assert "change-0." in page.text
-    assert f'<a href="/changes/{change_id}">2026-03-01 12:30 UTC</a>' in page.text
+    link = f'<a class="time" href="/changes/{change_id}">2026-03-01 12:30 UTC</a>'
+    assert link in page.text
 
     page = await client.get(f"/changes/{change_id}")
     assert_html(page, 200)
@@ -238,9 +239,10 @@ async def test_missing_summary_is_explained(client, db, status, message):
 
 
 def diff_line(kind: str, mark: str, text: str) -> str:
+    tag = {"removed": "del", "added": "ins"}.get(kind, "span")
     return (
         f'<div class="diff-line diff-{kind}"><span class="diff-mark">{mark}</span>'
-        f'<span class="diff-text">{text}</span></div>'
+        f'<{tag} class="diff-text">{text}</{tag}></div>'
     )
 
 
@@ -257,6 +259,7 @@ async def test_diff_lines_have_classes_and_signs(client, db):
     # Neither the file header nor the hunk header is part of the page's text
     assert "@@" not in text and "--- old" not in text
     assert "too large" not in text
+    assert "lines removed: 1" in text and "lines added: 1" in text
 
 
 async def test_diff_at_the_limit_is_shown_in_full(client, db):
@@ -281,6 +284,40 @@ async def test_large_diff_is_truncated(client, db):
     assert "too large to show in full" in resp.text
 
 
+def many_hunks(changed_lines: int) -> str:
+    """A real diff: every changed line is far from the others."""
+    old, new = [], []
+    for i in range(changed_lines):
+        old += [f"same-{i}-{n}" for n in range(5)]
+        new += [f"same-{i}-{n}" for n in range(5)] + [f"new-{i}"]
+    return compute_diff("\n".join(old), "\n".join(new))
+
+
+async def test_truncated_diff_reports_the_number_of_visible_lines(client, db):
+    await signed_in(client)
+    monitor_id = await create(client)
+    [change_id] = await add_changes(db, monitor_id, diff_text=many_hunks(300))
+    text = (await client.get(f"/changes/{change_id}")).text
+    visible = text.count('class="diff-line')
+    assert visible == MAX_DIFF_LINES
+    assert f"(lines: {visible})" in text
+    # The first hunk header is neither shown nor counted, the others are both
+    assert text.index("diff-context") < text.index("diff-hunk")
+    # Totals of a cut diff are unknown, so the legend does not claim any
+    assert "lines added:" not in text
+
+
+async def test_first_hunk_header_does_not_use_up_the_limit(client, db):
+    await signed_in(client)
+    monitor_id = await create(client)
+    lines = "\n".join(f"line-{i}." for i in range(MAX_DIFF_LINES))
+    [change_id] = await add_changes(db, monitor_id, diff_text=compute_diff("", lines))
+    text = (await client.get(f"/changes/{change_id}")).text
+    assert text.count('class="diff-line') == MAX_DIFF_LINES
+    assert "too large" not in text
+    assert f"lines added: {MAX_DIFF_LINES}" in text
+
+
 async def test_diff_with_one_huge_line_is_truncated(client, db):
     await signed_in(client)
     monitor_id = await create(client)
@@ -289,6 +326,28 @@ async def test_diff_with_one_huge_line_is_truncated(client, db):
     resp = await client.get(f"/changes/{change_id}")
     assert len(resp.text) < MAX_DIFF_CHARS + 10_000
     assert "too large to show in full" in resp.text
+
+
+# The monitor's header and side column
+
+
+async def test_pages_show_the_monitor_itself(client, db):
+    await signed_in(client)
+    monitor_id = await create(client, css_selector="#a > b", interval_minutes="45")
+    [change_id] = await add_changes(db, monitor_id)
+    await set_values(db, Monitor, status="paused", last_checked_at=NEWEST)
+    for path in (f"/monitors/{monitor_id}/changes", f"/changes/{change_id}"):
+        text = (await client.get(path)).text
+        assert "<strong>Example</strong>" in text
+        assert "</svg>Paused</span>" in text
+        assert "<code>#a &gt; b</code>" in text
+        assert "<dd>45 min</dd>" in text
+        assert "<dd>2026-03-01 12:30 UTC</dd>" in text
+
+    await set_values(db, Monitor, css_selector=None, last_checked_at=None)
+    text = (await client.get(f"/monitors/{monitor_id}/changes")).text
+    assert "the whole page is watched" in text
+    assert "<dd>Not checked yet</dd>" in text
 
 
 # Untrusted content

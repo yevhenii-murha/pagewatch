@@ -1,23 +1,34 @@
-<tr id="monitor-{{ row.id }}">
-  <td><a href="/monitors/{{ row.id }}/changes">{{ row.name }}</a></td>
-  <td class="url">{{ row.url }}</td>
-  <td><span class="status status-{{ row.status_key }}">{{ t(row.status_key) }}</span></td>
-  <td>{{ t("web_interval_minutes", minutes=row.interval_minutes) }}</td>
-  <td>{{ row.last_checked_at or t("web_never_checked") }}</td>
-  <td>{% if row.error_key %}<span class="error-text">{{ t(row.error_key) }}</span>{% endif %}</td>
-  <td class="actions">
-    <a href="/monitors/{{ row.id }}/edit">{{ t("web_edit") }}</a>
-    {% if row.status == "active" %}
-      {% set action, label = "pause", t("web_pause") %}
-    {% else %}
-      {% set action, label = "resume", t("web_resume") %}
+{% from "_ui.html" import icon, label %}
+<li id="monitor-{{ row.id }}" class="row monitor">
+  <div class="what">
+    <div class="name-line">
+      <h2><a href="/monitors/{{ row.id }}/changes">{{ row.name }}</a></h2>
+      {{ label(row.status, t(row.status_key)) }}
+    </div>
+    <p class="url">{{ row.url }}</p>
+    {% if row.error_key %}
+    {# For a stopped monitor the label already says that checks failed #}
+    <p class="reason">{{ icon("warning") }}<span>{% if row.status != "error" %}{{ t("web_last_check_failed") }} {% endif %}{{ t(row.error_key) }}</span></p>
     {% endif %}
-    {# Works as a plain form without JavaScript; with HTMX only this row is replaced #}
-    <form class="inline-form" method="post" action="/monitors/{{ row.id }}/{{ action }}"
-          hx-post="/monitors/{{ row.id }}/{{ action }}" hx-target="closest tr" hx-swap="outerHTML">
+  </div>
+  <p class="when">
+    {{- t("web_checked_at", time=row.last_checked_at) if row.last_checked_at else t("web_never_checked") }}<br>
+    {{- t("web_col_interval") }} {{ t("web_interval_minutes", minutes=row.interval_minutes) -}}
+  </p>
+  <div class="actions">
+    <a class="btn small" href="/monitors/{{ row.id }}/edit" aria-label="{{ t("web_edit") }}: {{ row.name }}">{{ t("web_edit") }}</a>
+    {% if row.status == "active" %}
+      {% set action, action_text = "pause", t("web_pause") %}
+    {% else %}
+      {% set action, action_text = "resume", t("web_resume") %}
+    {% endif %}
+    {# Works as a plain form without JavaScript; with HTMX only this row is
+       replaced. By the button's id HTMX returns the focus to the new row. #}
+    <form method="post" action="/monitors/{{ row.id }}/{{ action }}"
+          hx-post="/monitors/{{ row.id }}/{{ action }}" hx-target="closest li" hx-swap="outerHTML">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="button-link">{{ label }}</button>
+      <button type="submit" id="toggle-{{ row.id }}" class="btn small toggle" aria-label="{{ action_text }}: {{ row.name }}">{{ action_text }}</button>
     </form>
-    <a class="danger-link" href="/monitors/{{ row.id }}/delete">{{ t("web_delete") }}</a>
-  </td>
-</tr>
+    <a class="btn small danger" href="/monitors/{{ row.id }}/delete" aria-label="{{ t("web_delete") }}: {{ row.name }}">{{ t("web_delete") }}</a>
+  </div>
+</li>

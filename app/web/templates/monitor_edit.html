@@ -1,0 +1,17 @@
+{% extends "monitor_base.html" %}
+{% set edit_tab = "page" %}
+{% block title %}{{ t("web_edit_monitor_title") }}{% endblock %}
+{% block content %}
+<div class="layout">
+  <div>
+    <h1>{{ t("web_edit_monitor_title") }}</h1>
+    {% with action = "/monitors/" ~ monitor.id ~ "/edit", submit_text = t("web_save") %}
+    {% include "_monitor_fields.html" %}
+    {% endwith %}
+  </div>
+  <aside aria-labelledby="note">
+    <h2 id="note">{{ t("web_edit_note_title") }}</h2>
+    <p>{{ t("web_edit_note") }}</p>
+  </aside>
+</div>
+{% endblock %}

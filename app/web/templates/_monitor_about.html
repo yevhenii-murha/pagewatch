@@ -1,0 +1,25 @@
+<aside aria-labelledby="about">
+  <h2 id="about">{{ t("web_about_title") }}</h2>
+  <dl>
+    <div>
+      <dt>{{ t("web_about_page") }}</dt>
+      {# A link only if safe_link allowed it #}
+      <dd class="url">
+        {%- if monitor.link %}<a href="{{ monitor.link }}" rel="noopener noreferrer">{{ monitor.url }}</a>
+        {%- else %}<span class="muted">{{ monitor.url }}</span>{% endif -%}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ t("web_about_css_selector") }}</dt>
+      <dd class="wrap">{% if monitor.css_selector %}<code>{{ monitor.css_selector }}</code>{% else %}{{ t("web_about_whole_page") }}{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{{ t("web_col_interval") }}</dt>
+      <dd>{{ t("web_interval_minutes", minutes=monitor.interval_minutes) }}</dd>
+    </div>
+    <div>
+      <dt>{{ t("web_col_last_checked") }}</dt>
+      <dd>{{ monitor.last_checked_at or t("web_never_checked") }}</dd>
+    </div>
+  </dl>
+</aside>

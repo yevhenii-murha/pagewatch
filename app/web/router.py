@@ -163,12 +163,14 @@ def _utc(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def _row(m: Monitor) -> dict[str, object]:
-    """What one row of the monitor table shows."""
+def _monitor_view(m: Monitor) -> dict[str, object]:
+    """What the pages show about a monitor: its row, header and side column."""
     return {
         "id": m.id,
         "name": m.name,
         "url": m.url,
+        "link": safe_link(m.url),
+        "css_selector": m.css_selector,
         "status": m.status,
         "status_key": f"web_status_{m.status}",
         "interval_minutes": m.interval_minutes,
@@ -202,14 +204,22 @@ def _form_page(
     user: User,
     form: MonitorForm,
     *,
-    monitor_id: uuid.UUID | None = None,
+    monitor: Monitor | None = None,
     errors: dict[str, str] | None = None,
     status_code: int = status.HTTP_200_OK,
 ) -> Response:
+    """The form for a new monitor, or for the given one.
+
+    The form holds what the user typed; the page around it shows the monitor
+    as it is saved.
+    """
+    context: dict[str, object] = {"form": form, "errors": errors or {}}
+    if monitor is not None:
+        context["monitor"] = _monitor_view(monitor)
     return render(
         request,
-        "monitor_form.html",
-        {"form": form, "monitor_id": monitor_id, "errors": errors or {}},
+        "monitor_edit.html" if monitor is not None else "monitor_new.html",
+        context,
         user=user,
         status_code=status_code,
     )
@@ -244,7 +254,7 @@ async def monitors_page(
     session: AsyncSession = Depends(get_session),
 ):
     monitors = await MonitorService(session).list(user.id)
-    rows = [_row(m) for m in monitors]
+    rows = [_monitor_view(m) for m in monitors]
     return render(request, "monitors.html", {"rows": rows}, user=user)
 
 
@@ -291,7 +301,7 @@ async def edit_monitor_form(
 ):
     monitor = await _get_monitor(session, user, monitor_id)
     form = MonitorForm.from_monitor(monitor)
-    return _form_page(request, user, form, monitor_id=monitor.id)
+    return _form_page(request, user, form, monitor=monitor)
 
 
 @router.post("/monitors/{monitor_id}/edit")
@@ -311,7 +321,7 @@ async def edit_monitor(
             request,
             user,
             form,
-            monitor_id=monitor.id,
+            monitor=monitor,
             errors=field_errors(e),
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
@@ -325,7 +335,7 @@ async def edit_monitor(
             request,
             user,
             form,
-            monitor_id=monitor.id,
+            monitor=monitor,
             errors={field: key},
             status_code=code,
         )
@@ -351,7 +361,7 @@ async def _set_status(
         return render(
             request,
             "_monitor_row.html",
-            {"row": _row(monitor)},
+            {"row": _monitor_view(monitor)},
             user=user,
             headers={"Vary": "HX-Request"},
         )
@@ -388,7 +398,9 @@ async def delete_monitor_form(
     session: AsyncSession = Depends(get_session),
 ):
     monitor = await _get_monitor(session, user, monitor_id)
-    return render(request, "monitor_delete.html", {"row": _row(monitor)}, user=user)
+    return render(
+        request, "monitor_delete.html", {"monitor": _monitor_view(monitor)}, user=user
+    )
 
 
 @router.post("/monitors/{monitor_id}/delete")
@@ -424,8 +436,7 @@ async def changes_page(
         request,
         "changes.html",
         {
-            "monitor": history.monitor,
-            "link": safe_link(history.monitor.url),
+            "monitor": _monitor_view(history.monitor),
             "rows": [(c, _utc(c.detected_at)) for c in history.changes],
             "page": history.page,
             "pages": history.pages,
@@ -453,8 +464,7 @@ async def change_page(
         request,
         "change.html",
         {
-            "monitor": monitor,
-            "link": safe_link(monitor.url),
+            "monitor": _monitor_view(monitor),
             "change": change,
             "detected_at": _utc(change.detected_at),
             "lines": lines,

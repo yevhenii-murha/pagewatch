@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ t("web_error_title", status=status_code) }}{% endblock %}
 {% block content %}
-<section class="card narrow">
+<div class="narrow">
   <h1>{{ t("web_error_title", status=status_code) }}</h1>
-  <p>{{ t(message_key) }}</p>
-  <p><a href="/">{{ t("web_back_home") }}</a></p>
-</section>
+  <section class="box box-body">
+    <p>{{ t(message_key) }}</p>
+    <p><a class="btn" href="/">{{ t("web_back_home") }}</a></p>
+  </section>
+</div>
 {% endblock %}

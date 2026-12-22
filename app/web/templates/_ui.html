@@ -1,0 +1,32 @@
+{# Shared pieces. They take texts that are already translated and escape them. #}
+
+{# Always decorative: the text beside the icon says the same #}
+{% macro icon(name) -%}
+<svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+  {%- if name == "eye" %}<path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8z"/><circle cx="8" cy="8" r="2"/>
+  {%- elif name == "sliders" %}<path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="1.75"/><circle cx="6" cy="11" r="1.75"/>
+  {%- elif name == "clock" %}<circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/>
+  {%- elif name == "check" %}<circle cx="8" cy="8" r="6.25"/><path d="M5.25 8.25l2 2 3.5-4"/>
+  {%- elif name == "pause" %}<circle cx="8" cy="8" r="6.25"/><path d="M6.5 5.75v4.5M9.5 5.75v4.5"/>
+  {%- elif name == "cross" %}<circle cx="8" cy="8" r="6.25"/><path d="M6 6l4 4M10 6l-4 4"/>
+  {%- elif name == "warning" %}<path d="M8 2.25l6.25 11.25H1.75zM8 6.5v3M8 11.5v.01"/>
+  {%- endif %}</svg>
+{%- endmacro %}
+
+{# kind: active, paused or error, the values of Monitor.status #}
+{% macro label(kind, text, icon_name=none) -%}
+<span class="label label-{{ kind }}">{{ icon(icon_name or {"active": "check", "paused": "pause"}.get(kind, "cross")) }}{{ text }}</span>
+{%- endmacro %}
+
+{% macro alert(text) -%}
+<p class="alert" role="alert">{{ icon("cross") }}<span>{{ text }}</span></p>
+{%- endmacro %}
+
+{% macro field_error(field, text) -%}
+<p class="field-error" id="{{ field }}-error">{{ icon("cross") }}<span>{{ text }}</span></p>
+{%- endmacro %}
+
+{# current: "page" for the tab's own page, "true" for a page below it #}
+{% macro tab(href, icon_name, text, current=none) -%}
+<a href="{{ href }}"{% if current %} aria-current="{{ current }}"{% endif %}>{{ icon(icon_name) }}{{ text }}</a>
+{%- endmacro %}

@@ -32,6 +32,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_no_account": "No account yet?",
         "web_have_account": "Already have an account?",
         "web_logout": "Sign out",
+        "web_nav_sections": "Sections",
+        "web_nav_monitors": "Monitors",
+        "web_nav_monitor": "Monitor",
+        "web_nav_monitor_edit": "Parameters",
         "web_login_failed": "Invalid email or password.",
         "web_email_taken": "This email is already registered.",
         "web_invalid_email": "Enter a valid email address.",
@@ -40,24 +44,38 @@ MESSAGES: dict[str, dict[str, str]] = {
             "than 72 bytes (about 36 Cyrillic letters)."
         ),
         "web_monitors_title": "Your monitors",
+        "web_monitors_list": "List of monitors",
+        "web_monitors_count": "Monitors: {count}",
         "web_no_monitors": "You have no monitors yet.",
-        "web_col_name": "Name",
-        "web_col_url": "URL",
-        "web_col_status": "Status",
         "web_col_interval": "Interval",
         "web_col_last_checked": "Last check",
-        "web_col_last_error": "Last error",
         "web_interval_minutes": "{minutes} min",
         "web_never_checked": "Not checked yet",
+        "web_checked_at": "Checked {time}",
+        "web_last_check_failed": "The last check failed.",
         "web_status_active": "Active",
         "web_status_paused": "Paused",
         "web_status_error": "Stopped after errors",
         "web_error_title": "Error {status}",
         "web_back_home": "Back to the start page",
-        "web_col_actions": "Actions",
         "web_new_monitor": "New monitor",
         "web_new_monitor_title": "New monitor",
         "web_edit_monitor_title": "Edit monitor",
+        "web_new_help_title": "How a monitor works",
+        "web_new_help_baseline": (
+            "The first check saves the current text of the page. "
+            "Pagewatch then compares every new version with it."
+        ),
+        "web_new_help_telegram": (
+            "If Telegram is linked, the bot will tell you about changes."
+        ),
+        "web_new_help_check_link": "Open the Telegram settings",
+        "web_edit_note_title": "After saving",
+        "web_edit_note": (
+            "If you change the URL, the CSS selector or the ignore patterns, "
+            "the count of failures is reset, and the next check saves a new "
+            "version to compare with."
+        ),
         "web_edit": "Edit",
         "web_pause": "Pause",
         "web_resume": "Resume",
@@ -94,7 +112,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "web_delete_button": "Delete monitor",
         "web_changes_title": "Changes",
+        "web_changes_list": "History of changes",
         "web_change_title": "Change",
+        "web_change_heading": "Change detected {time}",
+        "web_about_title": "About the monitor",
+        "web_about_page": "Page",
+        "web_about_css_selector": "CSS selector",
+        "web_about_whole_page": "Not set: the whole page is watched",
         "web_no_changes": (
             "No changes have been found yet. They will appear here when "
             "the page changes."
@@ -103,14 +127,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_col_summary": "Summary",
         "web_summary_pending": "The summary is not ready yet",
         "web_summary_failed": "The summary could not be created",
-        "web_newer": "← Newer",
-        "web_older": "Older →",
+        "web_newer": "Newer",
+        "web_older": "Older",
         "web_page_of": "Page {page} of {pages}",
         "web_pagination": "Pages of the history",
-        "web_back_to_monitors": "← All monitors",
-        "web_back_to_changes": "← All changes of this monitor",
+        "web_back_to_changes": "All changes of this monitor",
         "web_diff_title": "What changed",
-        "web_diff_legend": "− removed line, + added line",
+        "web_diff_removed": "removed line",
+        "web_diff_added": "added line",
+        "web_diff_removed_count": "lines removed: {count}",
+        "web_diff_added_count": "lines added: {count}",
+        "web_diff_skipped": "Unchanged lines skipped",
         "web_diff_truncated": (
             "The change is too large to show in full. Only its beginning is "
             "shown (lines: {count})."
@@ -125,6 +152,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_language_error": "Choose one of the languages in the list.",
         "web_language_name_en": "English",
         "web_language_name_uk": "Українська",
+        "web_telegram_label_linked": "Linked",
+        "web_telegram_label_not_linked": "Not linked",
         "web_telegram_linked": (
             "Telegram is linked. Change notifications arrive in your chat with the bot."
         ),
@@ -170,7 +199,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error_change_not_found": "This change does not exist.",
         "error_monitor_limit_reached": "You have reached the monitor limit.",
         "error_rate_limited": "Too many attempts. Please wait and try again.",
-        "error_url_not_allowed": "This address is not allowed.",
+        "error_url_not_allowed": (
+            "This address is not allowed. Use one that is open to the internet."
+        ),
         "error_invalid_pattern": "An ignore pattern is invalid.",
         "error_csrf_failed": (
             "The form has expired or came from another site. "
@@ -209,6 +240,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_no_account": "Ще немає акаунта?",
         "web_have_account": "Вже маєте акаунт?",
         "web_logout": "Вийти",
+        "web_nav_sections": "Розділи",
+        "web_nav_monitors": "Монітори",
+        "web_nav_monitor": "Монітор",
+        "web_nav_monitor_edit": "Параметри",
         "web_login_failed": "Невірний email або пароль.",
         "web_email_taken": "Цей email уже зареєстровано.",
         "web_invalid_email": "Введіть правильну адресу email.",
@@ -217,24 +252,36 @@ MESSAGES: dict[str, dict[str, str]] = {
             "за 72 байти (приблизно 36 кириличних літер)."
         ),
         "web_monitors_title": "Ваші монітори",
+        "web_monitors_list": "Список моніторів",
+        "web_monitors_count": "Моніторів: {count}",
         "web_no_monitors": "У вас ще немає моніторів.",
-        "web_col_name": "Назва",
-        "web_col_url": "URL",
-        "web_col_status": "Стан",
         "web_col_interval": "Інтервал",
         "web_col_last_checked": "Остання перевірка",
-        "web_col_last_error": "Остання помилка",
         "web_interval_minutes": "{minutes} хв",
         "web_never_checked": "Ще не перевірявся",
+        "web_checked_at": "Перевірено {time}",
+        "web_last_check_failed": "Остання перевірка не вдалася.",
         "web_status_active": "Активний",
         "web_status_paused": "Призупинено",
         "web_status_error": "Зупинено через помилки",
         "web_error_title": "Помилка {status}",
         "web_back_home": "На початкову сторінку",
-        "web_col_actions": "Дії",
         "web_new_monitor": "Новий монітор",
         "web_new_monitor_title": "Новий монітор",
         "web_edit_monitor_title": "Редагування монітора",
+        "web_new_help_title": "Як працює монітор",
+        "web_new_help_baseline": (
+            "Перша перевірка збереже поточний текст сторінки. "
+            "Далі Pagewatch порівнюватиме з ним кожну нову версію."
+        ),
+        "web_new_help_telegram": "Якщо Telegram прив'язано, про зміни повідомить бот.",
+        "web_new_help_check_link": "Перевірити прив'язку",
+        "web_edit_note_title": "Після збереження",
+        "web_edit_note": (
+            "Якщо змінити URL, CSS-селектор або шаблони ігнорування, лічильник "
+            "помилок обнулиться, а наступна перевірка збереже нову версію "
+            "для порівняння."
+        ),
         "web_edit": "Змінити",
         "web_pause": "Призупинити",
         "web_resume": "Відновити",
@@ -271,7 +318,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "web_delete_button": "Видалити монітор",
         "web_changes_title": "Зміни",
+        "web_changes_list": "Історія змін",
         "web_change_title": "Зміна",
+        "web_change_heading": "Зміна від {time}",
+        "web_about_title": "Про монітор",
+        "web_about_page": "Сторінка",
+        "web_about_css_selector": "CSS-селектор",
+        "web_about_whole_page": "Не задано: перевіряється вся сторінка",
         "web_no_changes": (
             "Змін ще не виявлено. Вони з'являться тут, коли сторінка зміниться."
         ),
@@ -279,14 +332,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_col_summary": "Підсумок",
         "web_summary_pending": "Підсумок ще не готовий",
         "web_summary_failed": "Не вдалося створити підсумок",
-        "web_newer": "← Новіші",
-        "web_older": "Старіші →",
+        "web_newer": "Новіші",
+        "web_older": "Старіші",
         "web_page_of": "Сторінка {page} з {pages}",
         "web_pagination": "Сторінки історії",
-        "web_back_to_monitors": "← Усі монітори",
-        "web_back_to_changes": "← Усі зміни цього монітора",
+        "web_back_to_changes": "Усі зміни цього монітора",
         "web_diff_title": "Що змінилося",
-        "web_diff_legend": "− видалений рядок, + доданий рядок",
+        "web_diff_removed": "видалений рядок",
+        "web_diff_added": "доданий рядок",
+        "web_diff_removed_count": "видалено рядків: {count}",
+        "web_diff_added_count": "додано рядків: {count}",
+        "web_diff_skipped": "Пропущено рядки без змін",
         "web_diff_truncated": (
             "Зміна завелика, щоб показати її повністю. Показано лише початок "
             "(рядків: {count})."
@@ -300,6 +356,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_language_error": "Виберіть одну з мов у списку.",
         "web_language_name_en": "English",
         "web_language_name_uk": "Українська",
+        "web_telegram_label_linked": "Прив'язано",
+        "web_telegram_label_not_linked": "Не прив'язано",
         "web_telegram_linked": (
             "Telegram прив'язано. Сповіщення про зміни надходять у ваш чат із ботом."
         ),
@@ -346,7 +404,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error_change_not_found": "Такої зміни не існує.",
         "error_monitor_limit_reached": "Ви досягли ліміту моніторів.",
         "error_rate_limited": "Забагато спроб. Зачекайте й спробуйте знову.",
-        "error_url_not_allowed": "Ця адреса заборонена.",
+        "error_url_not_allowed": (
+            "Ця адреса заборонена. Вкажіть адресу, доступну з інтернету."
+        ),
         "error_invalid_pattern": "Шаблон ігнорування некоректний.",
         "error_csrf_failed": (
             "Форма застаріла або надіслана з іншого сайту. "

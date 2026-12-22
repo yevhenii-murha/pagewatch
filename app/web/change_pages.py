@@ -31,7 +31,14 @@ def safe_link(url: str) -> str | None:
 
 
 def visible_diff(diff_text: str) -> tuple[list[DiffLine], bool]:
-    """The lines to show, and whether the rest was cut off."""
+    """The lines to show, and whether the rest was cut off.
+
+    Every returned line is visible on the page, so their number is the one to
+    tell the user. The first hunk header is dropped before counting: the later
+    ones mark skipped lines, but nothing is shown before the first.
+    """
     lines = split_diff(diff_text[:MAX_DIFF_CHARS])
+    if lines and lines[0].kind == "hunk":
+        lines = lines[1:]
     truncated = len(diff_text) > MAX_DIFF_CHARS or len(lines) > MAX_DIFF_LINES
     return lines[:MAX_DIFF_LINES], truncated
