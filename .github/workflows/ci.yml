@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Throwaway values for the service container below, not secrets
+    env:
+      DATABASE_URL: postgresql+asyncpg://ci:ci-password@localhost:5432/pagewatch_migrations
+      TEST_DATABASE_URL: postgresql+asyncpg://ci:ci-password@localhost:5432/pagewatch_test
+      SECRET_KEY: ci-only-fake-secret-key-0123456789abcdef
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: pagewatch_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d pagewatch_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Check formatting
+        run: ruff format --check .
+
+      - name: Run tests
+        run: pytest
+
+      # The tests build their schema without Alembic, so migrations are checked
+      # separately, in a database that starts empty
+      - name: Create an empty database for migrations
+        run: docker exec "${{ job.services.postgres.id }}" createdb -U ci pagewatch_migrations
+
+      - name: Apply all migrations
+        run: alembic upgrade head
+
+      - name: Revert all migrations
+        run: alembic downgrade base
+
+      - name: Apply all migrations again
+        run: alembic upgrade head
+
+      - name: Check that migrations match the models
+        run: alembic check
