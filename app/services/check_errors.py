@@ -9,7 +9,7 @@ class CheckErrorCode(StrEnum):
     DNS_FAILED = "dns_failed"  # the host name does not resolve
     ACCESS_DENIED = "access_denied"  # 401 or 403: the site refuses the check
     HTTP_ERROR = "http_error"  # any other response that is not 2xx
-    INVALID_REDIRECT = "invalid_redirect"  # a redirect without a Location header
+    INVALID_REDIRECT = "invalid_redirect"  # no usable Location header
     BLOCKED_URL = "blocked_url"  # rejected by the SSRF check
     TOO_LARGE = "too_large"
     TOO_MANY_REDIRECTS = "too_many_redirects"

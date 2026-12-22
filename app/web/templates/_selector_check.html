@@ -1,0 +1,23 @@
+{# The result of the "check selector" button. The excerpt is a stranger's text:
+   it is only ever printed escaped. #}
+{% from "_ui.html" import alert %}
+{% if check.error_keys %}
+{% for key in check.error_keys %}
+{{ alert(t(key)) }}
+{% endfor %}
+{% else %}
+<div class="box">
+  <div class="box-head">
+    <span>{% if check.matches is none %}{{ t("web_check_whole_page") }}{% else %}{{ t("web_check_matches", count=check.matches) }}{% endif %}</span>
+  </div>
+  <div class="box-body">
+    {% if check.excerpt %}
+    <p id="excerpt-title">{{ t("web_check_truncated", shown=check.excerpt | length, total=check.length) if check.truncated else t("web_check_text") }}</p>
+    {# Focusable, so that it can be scrolled from the keyboard #}
+    <pre class="excerpt" tabindex="0" role="region" aria-labelledby="excerpt-title">{{ check.excerpt }}</pre>
+    {% else %}
+    <p>{{ t("web_check_no_text") }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

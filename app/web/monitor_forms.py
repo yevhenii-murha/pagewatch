@@ -47,6 +47,10 @@ class MonitorForm:
         # and an empty name or interval fails validation as it should
         return MonitorUpdate(**self._fields())
 
+    def to_check_target(self) -> MonitorUpdate:
+        """Only what a check fetches, under the same rules as when it is saved."""
+        return MonitorUpdate(url=self.url, css_selector=self.css_selector)
+
     @classmethod
     def from_monitor(cls, monitor: Monitor) -> "MonitorForm":
         return cls(

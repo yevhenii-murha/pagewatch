@@ -105,6 +105,23 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_form_error_ignore_patterns": (
             "Up to 20 patterns, each no longer than 200 characters."
         ),
+        "web_check_button": "Check selector",
+        "web_check_hint": (
+            "Opens the page now and shows the text that will be watched. Ignore "
+            "patterns are not applied here, and nothing is saved."
+        ),
+        "web_check_progress": "Checking the page…",
+        "web_check_matches": "Elements found: {count}",
+        "web_check_whole_page": "No selector: the whole page is watched",
+        "web_check_text": "Text that will be watched:",
+        "web_check_truncated": (
+            "The beginning of the text that will be watched "
+            "(characters: {shown} of {total}):"
+        ),
+        "web_check_no_text": (
+            "There is no text here. The page may add it with JavaScript, "
+            "which Pagewatch does not run."
+        ),
         "web_delete_title": "Delete monitor",
         "web_delete_question": "Delete this monitor?",
         "web_delete_warning": (
@@ -311,6 +328,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_form_error_interval": "Введіть ціле число хвилин від 5 до 10080.",
         "web_form_error_ignore_patterns": (
             "До 20 шаблонів, кожен не довший за 200 символів."
+        ),
+        "web_check_button": "Перевірити селектор",
+        "web_check_hint": (
+            "Відкриває сторінку зараз і показує текст, який буде відстежуватися. "
+            "Шаблони ігнорування тут не застосовуються, і нічого не зберігається."
+        ),
+        "web_check_progress": "Перевіряємо сторінку…",
+        "web_check_matches": "Знайдено елементів: {count}",
+        "web_check_whole_page": "Без селектора: відстежується вся сторінка",
+        "web_check_text": "Текст, який буде відстежуватися:",
+        "web_check_truncated": (
+            "Початок тексту, який буде відстежуватися (символів: {shown} з {total}):"
+        ),
+        "web_check_no_text": (
+            "Тут немає тексту. Можливо, сторінка додає його через JavaScript, "
+            "який Pagewatch не виконує."
         ),
         "web_delete_title": "Видалення монітора",
         "web_delete_question": "Видалити цей монітор?",

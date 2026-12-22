@@ -116,3 +116,27 @@ async def test_user_agent_is_sent_on_every_hop(monkeypatch):
     # Exactly one value: httpx's own default is replaced, not added to
     agent = ["Pagewatch/test (+http://x)"]
     assert seen == [("8.8.8.8", agent), ("1.1.1.1", agent)]
+
+
+@pytest.mark.parametrize(
+    ("location", "code"),
+    [
+        ("http://[broken/", CheckErrorCode.INVALID_REDIRECT),
+        ("http://8.8.8.8:99999/", CheckErrorCode.BLOCKED_URL),
+    ],
+)
+async def test_malformed_redirect_is_a_fetch_error(location, code):
+    def handler(request):
+        return httpx.Response(302, headers={"location": location})
+
+    async with make_client(handler) as client:
+        with pytest.raises(FetchError) as caught:
+            await fetch("http://8.8.8.8/", client)
+    assert caught.value.code == code
+
+
+async def test_url_that_only_httpx_rejects_is_a_fetch_error():
+    async with make_client(lambda request: httpx.Response(200)) as client:
+        with pytest.raises(FetchError) as caught:
+            await fetch("http://8.8.8.8/a\x01b", client)
+    assert caught.value.code == CheckErrorCode.BLOCKED_URL

@@ -5,7 +5,7 @@
 <div class="layout">
   <div>
     <h1>{{ t("web_new_monitor_title") }}</h1>
-    {% with action = "/monitors/new", submit_text = t("web_create_button") %}
+    {% with action = "/monitors/new", check_action = "/monitors/new/check-selector", submit_text = t("web_create_button") %}
     {% include "_monitor_fields.html" %}
     {% endwith %}
   </div>

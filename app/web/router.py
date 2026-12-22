@@ -2,6 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import RedirectResponse, Response
 from pydantic import ValidationError
@@ -50,6 +51,7 @@ from app.web.deps import (
 )
 from app.web.errors import is_htmx
 from app.web.monitor_forms import MonitorForm, field_errors, monitor_form
+from app.web.selector_check import SelectorCheck, check_selector, http_client
 from app.web.templating import render
 
 # Every unsafe request to these pages must carry the CSRF token. Router-level
@@ -206,14 +208,20 @@ def _form_page(
     *,
     monitor: Monitor | None = None,
     errors: dict[str, str] | None = None,
+    check: SelectorCheck | None = None,
     status_code: int = status.HTTP_200_OK,
+    headers: dict[str, str] | None = None,
 ) -> Response:
     """The form for a new monitor, or for the given one.
 
     The form holds what the user typed; the page around it shows the monitor
     as it is saved.
     """
-    context: dict[str, object] = {"form": form, "errors": errors or {}}
+    context: dict[str, object] = {
+        "form": form,
+        "errors": errors or {},
+        "check": check,
+    }
     if monitor is not None:
         context["monitor"] = _monitor_view(monitor)
     return render(
@@ -222,6 +230,7 @@ def _form_page(
         context,
         user=user,
         status_code=status_code,
+        headers=headers,
     )
 
 
@@ -302,6 +311,80 @@ async def create_monitor(
         field, key, code = SERVICE_ERRORS[type(e)]
         return _form_page(request, user, form, errors={field: key}, status_code=code)
     return _redirect("/monitors")
+
+
+async def _selector_check_page(
+    request: Request,
+    session: AsyncSession,
+    user: User,
+    form: MonitorForm,
+    client: httpx.AsyncClient | None,
+    monitor: Monitor | None = None,
+) -> Response:
+    # Gives the database connection back to the pool: a slow site must not hold
+    # one. What was already loaded (user, monitor) stays readable.
+    await session.close()
+    check = await check_selector(form, user, client)
+    headers = {**check.headers, "Vary": "HX-Request"}
+    if is_htmx(request):
+        # Only the result: the fields of the form are left alone
+        return render(
+            request,
+            "_selector_check.html",
+            {"check": check},
+            user=user,
+            status_code=check.status_code,
+            headers=headers,
+        )
+    return _form_page(
+        request,
+        user,
+        form,
+        monitor=monitor,
+        check=check,
+        status_code=check.status_code,
+        headers=headers,
+    )
+
+
+# The two GET routes are where the browser lands after signing in again, if the
+# session had expired when the button was pressed without JavaScript
+
+
+@router.get("/monitors/new/check-selector")
+async def new_selector_check_opened_as_page():
+    return _redirect("/monitors/new")
+
+
+@router.get("/monitors/{monitor_id}/check-selector")
+async def selector_check_opened_as_page(monitor_id: str):
+    return _redirect(f"/monitors/{monitor_id}/edit")
+
+
+@router.post("/monitors/new/check-selector")
+async def check_new_monitor_selector(
+    request: Request,
+    form: MonitorForm = Depends(monitor_form),
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+    client: httpx.AsyncClient | None = Depends(http_client),
+):
+    return await _selector_check_page(request, session, user, form, client)
+
+
+@router.post("/monitors/{monitor_id}/check-selector")
+async def check_monitor_selector(
+    request: Request,
+    monitor_id: str,
+    form: MonitorForm = Depends(monitor_form),
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+    client: httpx.AsyncClient | None = Depends(http_client),
+):
+    # The submitted values are checked, not the saved ones; the monitor is only
+    # needed for the page around the form
+    monitor = await _get_monitor(session, user, monitor_id)
+    return await _selector_check_page(request, session, user, form, client, monitor)
 
 
 @router.get("/monitors/{monitor_id}/edit")

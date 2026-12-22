@@ -14,14 +14,9 @@ from app.repositories.change_repository import ChangeRepository
 from app.repositories.snapshot_repository import SnapshotRepository
 from app.services.check_errors import CheckErrorCode
 from app.services.diff_service import InvalidPatternError, compute_diff
-from app.services.extractor import (
-    InvalidSelectorError,
-    SelectorNotFoundError,
-    content_hash,
-    extract_text,
-)
-from app.services.fetcher import FetchError, fetch
+from app.services.extractor import content_hash
 from app.services.notification_service import dispatch_change
+from app.services.page_text import PageTextError, load_page_text
 from app.services.summary.apply import apply_summary
 
 logger = logging.getLogger("pagewatch.check")
@@ -83,19 +78,11 @@ async def check_monitor(
     target = target_hash(url, css_selector, ignore_patterns)
 
     try:
-        page = await fetch(url, client)
-        text = extract_text(page.text, css_selector)
-    except FetchError as e:
+        page = await load_page_text(url, css_selector, client)
+    except PageTextError as e:
         return await _register_failure(session, monitor, now, e.code)
-    except SelectorNotFoundError:
-        return await _register_failure(
-            session, monitor, now, CheckErrorCode.SELECTOR_NOT_FOUND
-        )
-    except InvalidSelectorError:
-        return await _register_failure(
-            session, monitor, now, CheckErrorCode.INVALID_SELECTOR
-        )
 
+    text = page.text
     new_hash = content_hash(text)
     latest = await snapshots.get_latest(monitor.id)
 

@@ -61,7 +61,13 @@ async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchRes
                             "Redirect without Location header",
                             CheckErrorCode.INVALID_REDIRECT,
                         )
-                    current = urljoin(current, location)
+                    try:
+                        current = urljoin(current, location)
+                    except ValueError:
+                        raise FetchError(
+                            "Malformed Location header",
+                            CheckErrorCode.INVALID_REDIRECT,
+                        ) from None
                     continue
 
                 if resp.status_code in ACCESS_DENIED_STATUSES:
@@ -85,6 +91,9 @@ async def _fetch_with_redirects(client: httpx.AsyncClient, url: str) -> FetchRes
 
                 text = bytes(body).decode(resp.encoding or "utf-8", errors="replace")
                 return FetchResult(text, resp.status_code, current)
+        except httpx.InvalidURL:
+            # Not an HTTPError: httpx is stricter about URLs than urlparse
+            raise FetchError("Malformed URL", CheckErrorCode.BLOCKED_URL) from None
         except httpx.HTTPError as e:
             raise FetchError(
                 f"Network error: {type(e).__name__}", CheckErrorCode.FETCH_FAILED

@@ -753,6 +753,12 @@ async def test_base_page_loads_local_htmx_with_safe_config(client):
         "includeIndicatorStyles": False,
         "selfRequestsOnly": True,
         "historyCacheSize": 0,
+        # HTMX's defaults, plus 422 and 429: their messages must be shown
+        "responseHandling": [
+            {"code": "204", "swap": False},
+            {"code": "[23]..|422|429", "swap": True},
+            {"code": "[45]..", "swap": False, "error": True},
+        ],
     }
 
 

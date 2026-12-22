@@ -336,7 +336,8 @@ main {
 }
 
 /* HTMX marks the form while its request runs */
-.htmx-request .btn {
+.htmx-request .btn,
+.btn:disabled {
   opacity: 0.5;
   cursor: progress;
 }
@@ -716,6 +717,30 @@ textarea:focus-visible {
 .fields .form-actions {
   padding-top: var(--s-16);
   border-top: 1px solid var(--line);
+}
+
+/* The "check selector" button: HTMX marks the message while its request runs */
+
+.progress {
+  display: none;
+  margin-top: var(--s-16);
+}
+
+.progress.htmx-request {
+  display: block;
+}
+
+.check-result {
+  margin-top: var(--s-16);
+}
+
+.excerpt {
+  max-height: 20rem;
+  margin-bottom: 0;
+  overflow: auto;
+  font: var(--text-s)/1.5rem var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* Settings, confirmations, errors and sign-in */

@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     rate_limit_link_code_window_seconds: float = 600
     rate_limit_monitor_create_attempts: int = 20  # per user
     rate_limit_monitor_create_window_seconds: float = 3600
+    rate_limit_selector_check_attempts: int = 10  # per user
+    rate_limit_selector_check_window_seconds: float = 600
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     log_format: Literal["text", "json"] = "text"

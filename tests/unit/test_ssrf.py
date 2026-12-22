@@ -21,6 +21,10 @@ from app.core.ssrf import UnsafeURLError, validate_url
         "javascript:alert(1)",
         "http://user:pass@example.com",
         "not a url",
+        "http://8.8.8.8:99999/",
+        "http://8.8.8.8:port/",
+        "http://[broken/",
+        "http://" + "a" * 70 + ".example/",
         "",
     ],
 )

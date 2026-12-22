@@ -20,6 +20,17 @@ def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
 
 
 def validate_url(url: str) -> None:
+    try:
+        _validate_url(url)
+    except UnsafeURLError:
+        raise
+    except ValueError:
+        # urlparse, .port and the IDNA codec reject malformed URLs with plain
+        # ValueErrors, whose text can quote the URL
+        raise UnsafeURLError("URL is malformed") from None
+
+
+def _validate_url(url: str) -> None:
     parsed = urlparse(url)
 
     if parsed.scheme not in ALLOWED_SCHEMES:
