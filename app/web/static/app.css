@@ -153,6 +153,7 @@ button {
 button.button-link {
   margin: 0;
   padding: 0;
+  font-weight: 400;
   background: none;
   color: var(--accent);
   text-decoration: underline;
@@ -241,6 +242,10 @@ td.url {
 
 .status-web_status_active {
   color: var(--ok);
+}
+
+.status-web_status_paused {
+  color: #9a6700;
 }
 
 .status-web_status_error,
