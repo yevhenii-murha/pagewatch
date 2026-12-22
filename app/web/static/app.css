@@ -101,6 +101,7 @@ h1 {
 }
 
 .form input,
+.form select,
 .form textarea {
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--border);
@@ -134,6 +135,7 @@ h1 {
 }
 
 .form input:focus,
+.form select:focus,
 .form textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -263,6 +265,12 @@ td.time {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
+}
+
+.link-code {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .diff {

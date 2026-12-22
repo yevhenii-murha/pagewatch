@@ -115,6 +115,37 @@ MESSAGES: dict[str, dict[str, str]] = {
             "The change is too large to show in full. Only its beginning is "
             "shown (lines: {count})."
         ),
+        "web_settings_title": "Settings",
+        "web_language_title": "Language",
+        "web_language_label": "Language of the pages and notifications",
+        "web_language_hint": (
+            "Summaries that are already saved are not translated: "
+            "only new ones will be in the chosen language."
+        ),
+        "web_language_error": "Choose one of the languages in the list.",
+        "web_language_name_en": "English",
+        "web_language_name_uk": "Українська",
+        "web_telegram_linked": (
+            "Telegram is linked. Change notifications arrive in your chat with the bot."
+        ),
+        "web_telegram_not_linked": (
+            "Telegram is not linked. Link it to be notified about changes."
+        ),
+        "web_telegram_get_code": "Get a code",
+        "web_telegram_send_code": "Send this message to the bot in a private chat:",
+        "web_telegram_bot": "The bot:",
+        "web_telegram_code_ttl": (
+            "The code is valid for {minutes} min and works once. "
+            "It is shown only now, and a new code replaces it."
+        ),
+        "web_telegram_check": "I have sent it, check the link",
+        "web_telegram_unlink": "Unlink",
+        "web_unlink_title": "Unlink Telegram",
+        "web_unlink_question": "Unlink Telegram from your account?",
+        "web_unlink_warning": (
+            "Change notifications will stop, including those waiting to be sent. "
+            "You can link Telegram again with a new code."
+        ),
         # Why a check failed (Monitor.last_error)
         "check_error_fetch_failed": "The page could not be reached",
         "check_error_dns_failed": "The site's address could not be found",
@@ -259,6 +290,37 @@ MESSAGES: dict[str, dict[str, str]] = {
         "web_diff_truncated": (
             "Зміна завелика, щоб показати її повністю. Показано лише початок "
             "(рядків: {count})."
+        ),
+        "web_settings_title": "Налаштування",
+        "web_language_title": "Мова",
+        "web_language_label": "Мова сторінок і сповіщень",
+        "web_language_hint": (
+            "Уже збережені підсумки не перекладаються: обраною мовою будуть лише нові."
+        ),
+        "web_language_error": "Виберіть одну з мов у списку.",
+        "web_language_name_en": "English",
+        "web_language_name_uk": "Українська",
+        "web_telegram_linked": (
+            "Telegram прив'язано. Сповіщення про зміни надходять у ваш чат із ботом."
+        ),
+        "web_telegram_not_linked": (
+            "Telegram не прив'язано. Прив'яжіть його, щоб отримувати "
+            "сповіщення про зміни."
+        ),
+        "web_telegram_get_code": "Отримати код",
+        "web_telegram_send_code": "Надішліть боту це повідомлення в приватному чаті:",
+        "web_telegram_bot": "Бот:",
+        "web_telegram_code_ttl": (
+            "Код дійсний {minutes} хв і спрацює один раз. "
+            "Він показується лише зараз, а новий код його замінить."
+        ),
+        "web_telegram_check": "Код надіслано, перевірити прив'язку",
+        "web_telegram_unlink": "Відв'язати",
+        "web_unlink_title": "Відв'язування Telegram",
+        "web_unlink_question": "Відв'язати Telegram від вашого акаунта?",
+        "web_unlink_warning": (
+            "Сповіщення про зміни більше не надходитимуть, зокрема й ті, що "
+            "чекають на відправлення. Прив'язати Telegram знову можна новим кодом."
         ),
         # Причина збою перевірки (Monitor.last_error)
         "check_error_fetch_failed": "Не вдалося відкрити сторінку",

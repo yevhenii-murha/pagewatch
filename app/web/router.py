@@ -10,12 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import rate_limit
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.i18n import SUPPORTED_LANGUAGES
 from app.core.security import create_access_token
 from app.db.session import get_session
 from app.models.monitor import Monitor
 from app.models.user import User
 from app.schemas.monitor import MonitorUpdate
-from app.schemas.user import UserCreate
+from app.schemas.user import UserCreate, UserUpdate
 from app.services.auth_service import (
     AuthService,
     EmailAlreadyRegisteredError,
@@ -36,6 +37,7 @@ from app.services.monitor_service import (
     MonitorNotFoundError,
     MonitorService,
 )
+from app.services.telegram_link_service import create_link_code, unlink
 from app.web.change_pages import page_number, safe_link, visible_diff
 from app.web.csrf import CSRF_COOKIE, verify_csrf
 from app.web.deps import (
@@ -460,3 +462,93 @@ async def change_page(
         },
         user=user,
     )
+
+
+def _settings_page(
+    request: Request,
+    user: User,
+    *,
+    code: str | None = None,
+    language_error: bool = False,
+    status_code: int = status.HTTP_200_OK,
+) -> Response:
+    return render(
+        request,
+        "settings.html",
+        {
+            "languages": sorted(SUPPORTED_LANGUAGES),
+            "language_error": language_error,
+            "code": code,
+            # Rounded down, so the page never promises more time than there is
+            "code_minutes": max(settings.telegram_link_code_ttl_seconds // 60, 1),
+            "bot_username": settings.telegram_bot_username,
+        },
+        user=user,
+        status_code=status_code,
+    )
+
+
+@router.get("/settings")
+async def settings_page(request: Request, user: User = Depends(get_web_user)):
+    return _settings_page(request, user)
+
+
+@router.get("/settings/language")
+@router.get("/settings/telegram/code")
+async def settings_action_opened_as_page():
+    # Where the browser lands after signing in again, if the session had expired
+    # when one of the forms below was sent
+    return _redirect("/settings")
+
+
+@router.post("/settings/language")
+async def change_language(
+    request: Request,
+    language: str = Form(""),
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        # The same rule as the API's PATCH /auth/me
+        data = UserUpdate(language=language)
+    except ValidationError:
+        return _settings_page(
+            request,
+            user,
+            language_error=True,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    await AuthService(session).update_language(user, data.language)
+    return _redirect("/settings")
+
+
+@router.post(
+    "/settings/telegram/code",
+    # The API's limit and counter, as for new monitors
+    dependencies=[Depends(web_rate_limit("link_code"))],
+)
+async def issue_telegram_code(
+    request: Request,
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    # Shown in this response only. A redirect would have to carry the code in
+    # a URL or a cookie, and only its hash is stored.
+    code = await create_link_code(session, user.id)
+    return _settings_page(request, user, code=code)
+
+
+@router.get("/settings/telegram/unlink")
+async def unlink_telegram_form(request: Request, user: User = Depends(get_web_user)):
+    if not user.telegram_linked:
+        return _redirect("/settings")
+    return render(request, "telegram_unlink.html", user=user)
+
+
+@router.post("/settings/telegram/unlink")
+async def unlink_telegram(
+    user: User = Depends(get_web_user),
+    session: AsyncSession = Depends(get_session),
+):
+    await unlink(session, user.id)
+    return _redirect("/settings")

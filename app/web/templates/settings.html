@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ t("web_settings_title") }}{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>{{ t("web_settings_title") }}</h1>
+
+  <h2>{{ t("web_language_title") }}</h2>
+  <form method="post" action="/settings/language" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="language">{{ t("web_language_label") }}</label>
+    <select id="language" name="language"{% if language_error %} aria-invalid="true" aria-describedby="language-error"{% endif %}>
+      {% for code_name in languages %}
+      <option value="{{ code_name }}" lang="{{ code_name }}"{% if code_name == user.language %} selected{% endif %}>{{ t("web_language_name_" ~ code_name) }}</option>
+      {% endfor %}
+    </select>
+    {% if language_error %}
+    <p class="field-error" id="language-error" role="alert">{{ t("web_language_error") }}</p>
+    {% endif %}
+    <p class="hint">{{ t("web_language_hint") }}</p>
+    <div class="form-actions">
+      <button type="submit">{{ t("web_save") }}</button>
+    </div>
+  </form>
+
+  <h2>Telegram</h2>
+  <p>{{ t("web_telegram_linked") if user.telegram_linked else t("web_telegram_not_linked") }}</p>
+  {% if code %}
+  <div class="notice">
+    <p>{{ t("web_telegram_send_code") }}</p>
+    <p><code class="link-code">/start {{ code }}</code></p>
+    {% if bot_username %}
+    <p>{{ t("web_telegram_bot") }} <a href="https://t.me/{{ bot_username }}">@{{ bot_username }}</a></p>
+    {% endif %}
+    <p class="hint">{{ t("web_telegram_code_ttl", minutes=code_minutes) }}</p>
+  </div>
+  <p><a href="/settings">{{ t("web_telegram_check") }}</a></p>
+  {% elif user.telegram_linked %}
+  <p><a class="danger-link" href="/settings/telegram/unlink">{{ t("web_telegram_unlink") }}</a></p>
+  {% else %}
+  <form method="post" action="/settings/telegram/code" class="form-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">{{ t("web_telegram_get_code") }}</button>
+  </form>
+  {% endif %}
+  <p><a href="/monitors">{{ t("web_back_to_monitors") }}</a></p>
+</section>
+{% endblock %}
